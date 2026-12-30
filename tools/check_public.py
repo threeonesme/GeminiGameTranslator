@@ -4,6 +4,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+from zlib import crc32
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,26 @@ def paths(rules):
     return names
 
 
+def check_screenshot(name, raw):
+    """Only accept plain, metadata-free browser PNGs. Review the pixels separately."""
+    if not re.fullmatch(r"docs/[a-z0-9-]+\.png", name) or not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("文档截图路径或签名不正确 " + name)
+    offset, parts = 8, []
+    while offset + 12 <= len(raw):
+        size = int.from_bytes(raw[offset:offset+4], "big")
+        end = offset + 8 + size
+        kind = raw[offset+4:offset+8]
+        if end + 4 > len(raw) or crc32(raw[offset+4:end]) != int.from_bytes(raw[end:end+4], "big"):
+            raise ValueError("截图校验失败 " + name)
+        parts.append(kind)
+        offset = end + 4
+        if kind == b"IEND":
+            break
+    if (offset != len(raw) or len(parts) < 3 or parts[0] != b"IHDR"
+            or parts[-1] != b"IEND" or set(parts[1:-1]) != {b"IDAT"}):
+        raise ValueError("截图带有附加数据或缺少必要内容 " + name)
+
+
 def check(tree=None):
     """Check the working files or an exact Git tree before pushing it."""
     if tree:
@@ -53,7 +74,8 @@ def check(tree=None):
     if allowed != files.keys():
         raise ValueError("公开清单与 Git 文件不一致，请检查 " + ", ".join(sorted(allowed ^ files.keys())))
     for name, raw in files.items():
-        if name == "docs/home.png" and raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        if name.endswith(".png"):
+            check_screenshot(name, raw)
             continue
         if PRIVATE.search(raw.decode("utf-8-sig")):
             raise ValueError("文件中可能有密钥、个人邮箱或本机路径，请检查 " + name)

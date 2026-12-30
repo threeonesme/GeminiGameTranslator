@@ -10,8 +10,42 @@
 
 !/docs/
 /docs/*
+!/docs/backup.png
+!/docs/comic.png
+!/docs/compare.png
+!/docs/credits.png
+!/docs/export.png
+!/docs/filter.png
+!/docs/glossary.png
 !/docs/home.png
+!/docs/manual.png
+!/docs/parallel-board.png
+!/docs/parallel-repair.png
+!/docs/parallel-skip.png
+!/docs/parallel-start.png
+!/docs/prepare.png
+!/docs/preview.png
+!/docs/queue.png
+!/docs/resume.png
+!/docs/review-decisions.png
+!/docs/review-setup.png
+!/docs/review-task.png
+!/docs/send.png
+!/docs/split.png
+!/docs/xunity.png
 !/docs/使用指南.md
+!/docs/准备与导出.md
+!/docs/并行与接续.md
+!/docs/术语与校审.md
+!/docs/练习/
+/docs/练习/*
+!/docs/练习/ManualTransFile.json
+!/docs/练习/示例回复/
+/docs/练习/示例回复/*
+!/docs/练习/示例回复/part_0001.txt
+!/docs/练习/参考结果/
+/docs/练习/参考结果/*
+!/docs/练习/参考结果/ManualTransFile_简中.json
 
 !/src/
 /src/*
@@ -87,6 +121,7 @@
 
 !/tools/
 /tools/*
+!/tools/build_guide.py
 !/tools/check_public.py
 !/tools/publish.py
 
