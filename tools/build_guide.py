@@ -16,7 +16,8 @@ from markdown_it import MarkdownIt
 from check_public import ROOT, check, git
 
 PAGES = {
-    "README.md": "第一次翻译",
+    "README.md": "快速入门",
+    "docs/详细教程.md": "详细教程",
     "docs/准备与导出.md": "准备与导出",
     "docs/并行与接续.md": "并行与接续",
     "docs/术语与校审.md": "术语与校审",
