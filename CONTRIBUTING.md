@@ -39,15 +39,17 @@ node tests/test_relaypacket.js
 
 ## 更新图文手册
 
-首页只放项目简介、下载入口和快速入门。截图与操作示例集中在[详细教程](./docs/详细教程.md)，更多操作按主题放在 [准备与导出](./docs/准备与导出.md)、[并行与接续](./docs/并行与接续.md)、[术语与校审](./docs/术语与校审.md) 和 [使用指南](./docs/使用指南.md)。改动按钮或默认值后请同步更新对应说明，截图使用隔离浏览器和虚构的示例。逐张查看画面，避免出现真实账号、目录和文件名。检查器会拒绝含附加元数据的 PNG，无法判断像素内容是否合适。
+首页只放项目简介、下载入口和快速入门。[文件格式与回填](./docs/文件格式与回填.md) 提供格式示例和上游操作说明，截图与操作示例集中在[详细教程](./docs/详细教程.md)，更多操作按主题放在 [准备与导出](./docs/准备与导出.md)、[并行与接续](./docs/并行与接续.md)、[术语与校审](./docs/术语与校审.md) 和 [使用指南](./docs/使用指南.md)。改动按钮或默认值后请同步更新对应说明，截图使用隔离浏览器和虚构的示例。逐张查看画面，避免出现真实账号、目录和文件名。检查器会拒绝含附加元数据的 PNG，无法判断像素内容是否合适。
 
 [练习原文](./docs/练习/ManualTransFile.json) 应切出 6 行、1 份。按默认设置导入 [示例回复](./docs/练习/示例回复/part_0001.txt)，选择完整文件后，将结果与 [参考 JSON](./docs/练习/参考结果/ManualTransFile_简中.json) 比对。改变任务编号规则时请同步更新对应示例回复和截图。
 
-仅构建离线图文手册时需要安装 markdown-it-py。脚本读取指定的 Git 版本，核对截图和内部链接，再把图文手册及三个练习文件写入独立 ZIP。默认从 HEAD 构建，输出文件已存在时请指定新路径。
+修改解析、编号或输出格式后，运行 `python -B -X utf8 tests/test_guide_examples.py`。该脚本逐类载入 MTool、XUnity、漫画分框和普通 TXT 的练习原文，用同组的示例回复导出并逐字节比较参考结果。保留样例文件的编码与行尾，不要混用分组。
+
+仅构建离线图文手册时需要安装 markdown-it-py。脚本读取指定的 Git 版本，核对截图和内部链接，再把图文手册及四组练习文件写入独立 ZIP。默认从 HEAD 构建，输出文件已存在时请指定新路径。
 
 ~~~powershell
 python -m pip install markdown-it-py
 python -B -X utf8 tools/build_guide.py HEAD --output 发布包/GeminiGameTranslator-Guide.zip
 ~~~
 
-发布标题统一为 `GeminiGameTranslator vX.Y.Z`，正文简要说明功能和变更。主程序包命名为 `GeminiGameTranslator-vX.Y.Z.zip`，包含两个运行页面。手册和练习单独打包为 `GeminiGameTranslator-Guide.zip`，下载入口放在详细教程。发布前更新首页和详细教程中的版本链接，发布后验证两个附件。
+发布标题统一为 `GeminiGameTranslator vX.Y.Z`，正文简要说明功能和变更。主程序包命名为 `GeminiGameTranslator-vX.Y.Z.zip`，包含两个运行页面。手册和练习单独打包为 `GeminiGameTranslator-Guide.zip`，下载入口放在详细教程和格式说明中。发布前更新首页、详细教程和文件格式页中的版本链接，发布后验证两个附件。
