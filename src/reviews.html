@@ -1,0 +1,58 @@
+<section id="bilingual" class="card" hidden>
+<div class="flex"><h2>双语校审</h2><span id="reviewStatus" role="status">等待读取初译</span></div>
+<p id="reviewIntro">让 Gemini 对照原文、初译和术语表，给出修改理由。只有你接受并合并的建议才会写入译文。</p>
+<details id="setupOptions" class="fold" open><summary id="setupTitle">选择校审方式</summary>
+<div id="reviewSetup">
+<div class="flex"><strong>校审模式</strong>
+<select id="reviewMode" aria-label="校审模式"><option value="full" selected>全面校审</option><option value="quick">快速校审</option><option value="polish">深度润色</option></select></div>
+<p id="modeHint" class="muted"></p>
+<div id="reviewConflict" class="flex" hidden>
+<span id="reviewConflictText"></span><button id="reviewResolveTerms">核对译名冲突</button>
+</div>
+<label id="gapLabel" hidden><input type="checkbox" id="reviewGaps"> <span id="gapText"></span></label>
+<div class="muted" id="gapParts" hidden></div>
+<div class="actions">
+<div id="reviewParallelActions" class="actions parallelControls">
+<label>并行数 <input type="number" id="reviewWorkers" min="1" max="15" step="1" value="3" required></label>
+<label>每批 <input type="number" id="reviewBatchSize" min="1" max="30000" step="1" value="100" required> 份</label>
+<button id="parallelReview" class="main">创建并行校审</button>
+</div>
+<button id="createReview">创建单任务</button><button id="reviewZip">下载校审 ZIP</button>
+</div>
+<div class="muted" id="reviewHint"></div>
+</div></details>
+<progress id="reviewProgress" hidden max="100" aria-label="校审任务进度"></progress>
+<div id="reviewRun" hidden>
+<div class="flex"><strong id="reviewName"></strong><span class="muted" id="reviewSize"></span></div>
+<div id="reviewLanes" hidden></div>
+<div id="reviewSingle">
+<div class="batch-range" id="reviewBatch" hidden>
+<div class="flex"><label for="reviewRange">本轮校审范围</label><select id="reviewRange"></select></div>
+<small>可使用同一个校审文件夹，每批校审 100 份。换批后重新复制校审指令，全部完成后再读取结果。</small>
+</div>
+<div class="actions"><button class="main" id="copyReview">复制校审指令</button><span id="copyReviewMsg" class="muted"></span></div>
+<details id="reviewText"><summary>查看校审指令</summary><textarea id="reviewCommand" rows="3" aria-label="校审指令" readonly></textarea></details>
+</div>
+</div>
+<div class="actions"><button id="readReview">读取校审结果</button><button id="attachReview">关联校审文件夹</button><button id="loadReview">导入校审 JSON</button><input type="file" id="reviewFiles" accept=".json" multiple hidden></div>
+<p id="reviewMsg" role="status" class="muted"></p>
+<div id="reviewProblems" role="status"></div>
+<div id="decisionArea" hidden>
+<div class="flex"><h3>修订建议</h3><span id="decisionTotals"></span></div>
+<div class="actions" id="decisionTools">
+<select id="decisionFilter" aria-label="筛选校审建议"><option value="all">全部建议</option><option value="pending">待确认</option><option value="accept">已接受</option><option value="reject">保留初译</option></select>
+<input type="search" placeholder="查编号、原文、译文或理由" aria-label="搜索校审建议" id="decisionQuery">
+<button id="acceptAll">全部接受</button><button id="rejectAll">其余保留初译</button>
+</div>
+<div class="muted">批量操作作用于所有待确认建议，不改变已作出的选择。高亮显示修改位置。</div>
+<div id="suggestions"></div>
+<div class="actions"><button id="reviewPrev">上一页</button><span class="muted" id="decisionPage"></span><button id="reviewNext">下一页</button></div>
+</div>
+<div id="reviewFinish" hidden>
+<label id="partialLabel" hidden><input type="checkbox" id="applyPartial"> 校审还未收齐，先合并已接受的有效建议</label>
+<div class="actions"><button id="applyReview" class="main">合并已接受的修改</button><button id="restoreDraft">恢复初译</button><button id="reviewDownload">下载校审稿</button><button id="saveChanges">导出修改记录</button></div>
+<div id="mergedStatus" role="status"></div>
+<small>未接受的行保留初译。下载范围沿用“检查与导出”中的设置。</small>
+</div>
+<button class="returnLink" data-go="Check">← 返回检查与导出</button>
+</section>

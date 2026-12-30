@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Gemini 游戏翻译工作台 · 双语校审</title>
+<style>
+*{box-sizing:border-box}body{margin:0}h2{margin:0}
+.flex{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.actions,.options{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:13px 0 5px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}button:disabled{cursor:not-allowed}
+label{font-size:13px}input[type=number]{width:76px}
+textarea{resize:vertical;width:100%;margin-top:8px}
+.options{gap:10px 20px}details{margin-top:12px}summary{cursor:pointer;font-weight:600;color:var(--teal);font-size:14px}
+small,.muted{font-size:13px;overflow-wrap:anywhere}
+#state{font-size:15px;font-weight:600;color:#0e6456}#alerts{max-height:175px;overflow:auto;color:#923e25;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#alerts:not(:empty){margin-top:10px;background:#fcf0e4;padding:10px 15px;border-radius:6px}#msg{font-size:13px;color:#105f54;overflow-wrap:anywhere}
+#bar{height:5px;background:#e4ebe7;border-radius:4px;margin:12px 0}#bar div{height:100%;width:0;background:#168670;border-radius:4px}
+.row{display:grid;grid-template-columns:60px 1fr 1fr;gap:12px;padding:12px;background:#fffef9;border-bottom:1px solid #d8ded6}
+.row span{overflow-wrap:anywhere;white-space:pre-wrap}.row span:last-child{color:#106756}.row span:first-child{font:14px/1.85 Consolas,monospace;color:#637874}
+.row.head{background:#1d3d43;border-radius:8px 8px 0 0;margin-top:10px;font-size:14px}.row.head span{color:#fff}
+@media(max-width:800px){.row{grid-template-columns:45px 1fr;gap:7px}.row span:last-child{grid-column:2}.row.head{display:none}.options{gap:8px}button{padding:7px 10px}}
+[hidden]{display:none!important}
+#kvPane .actions{margin:5px 0}#kvPane .muted{margin:6px 0}
+input[type=checkbox]{accent-color:#106756;vertical-align:middle}#oldLoad{color:#116855;border-color:#7ca497}
+button[aria-pressed=true]{background:#e4f2ec;border-color:#539383;color:#084e41}
+#priorStatus{overflow-wrap:anywhere}#alerts:empty{display:none}
+code{overflow-wrap:anywhere}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid #d4e2da;margin:10px auto;text-align:center;padding:9px 0;gap:5px;font-size:13px;color:#47615c}
+.totals b{display:block;font:600 23px/1.3 'Segoe UI',sans-serif;color:#126353}
+.totals span+span{border-left:1px solid #d4e2da}
+#seedBar{padding:12px 16px;border-radius:7px;background:#deeee6;color:#175648;margin-top:12px;gap:8px}
+#seedBar a{color:#125346;font-weight:bold}#seedBar button{padding:5px 10px}
+.match{display:grid;gap:8px;border-top:1px solid #dbe3dd;font-size:13px;align-items:baseline;white-space:pre-wrap;overflow-wrap:anywhere}
+.match span:first-child{color:#657e78;font-family:Consolas,monospace}.match span:nth-child(2){color:#866129}.match.sent span:nth-child(2){color:#126353}
+#query{flex:1;min-width:115px}#summaryLine,#pending{overflow-wrap:anywhere}
+#pending{max-height:126px;overflow:auto;white-space:pre-wrap;font-size:14px;color:#8c4727}
+@media(max-width:800px){.totals{font-size:12px}.totals b{font-size:20px}}
+#checklist{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#checklist button{background:#fff6e2;color:#754617;border-color:#ddbd86;padding:5px 9px}
+#roleNote,#modeInfo{overflow-wrap:anywhere}
+.match{grid-template-columns:48px minmax(150px,1fr) minmax(200px,2.2fr) 105px;padding:12px 4px;line-height:1.55}
+.match span:nth-child(2){font-weight:600}.match span:nth-child(2) small,.match span:nth-child(3) small{display:block;font-weight:400;color:#526966;margin-top:3px;font-size:12px}
+.match.isManual{background:#e7f1e9}.match select{font-size:13px}
+#filterList{max-height:420px;overflow:auto}#roleArea{border-top:1px solid #d4e2da;padding-top:9px}
+#roleArea button{padding:5px 9px}
+#reviewBody .actions{margin-top:6px}#filterList:empty:after{content:'当前筛选下没有记录。可切换为“全部”查看。';font-size:14px;color:#596e64}
+#projectBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+
+#auditCounter{color:#634c1c}
+@media(max-width:800px){.match{grid-template-columns:40px minmax(0,1fr) 98px}.match span:nth-child(3){grid-column:1/-1;grid-row:2}.match select{grid-column:3;grid-row:1}}
+#roleArea .actions{gap:7px}
+#roleFolderButton{color:#106756;border-color:#83a99b}
+.batch-range{background:#f1f7f2;border:1px solid #d3e4d9;border-radius:8px;margin:12px 0 4px;padding:11px 14px}
+.batch-range select{max-width:100%;min-width:0;font-size:14px}
+.batch-range small{display:block;margin-top:6px}
+#splitBox{margin:12px 0 6px;padding:12px 14px;background:#e8f4ed;border-radius:8px;color:#125f50;overflow-wrap:anywhere;font-size:14px}
+#splitBox[data-state="busy"]{position:sticky;top:8px;z-index:2;box-shadow:0 0 0 1px #b6d6c9,0 4px 12px #153e3412}
+#splitBox[data-state="error"]{background:#fff0e4;color:#923e25}
+#splitBox[data-state="stopped"]{background:#f6f1e2;color:#79521f}
+#splitBox button{padding:3px 11px;font-size:13px}
+progress{appearance:none;display:block;width:100%;height:7px;border:none;background:#c9e0d5;border-radius:8px;overflow:hidden;margin:8px 0;accent-color:#118267}
+progress::-webkit-progress-bar{background:#c9e0d5}
+progress::-webkit-progress-value{background:#118267;border-radius:8px}
+progress::-moz-progress-bar{background:#118267}
+#splitTime,#splitPercent{font-variant-numeric:tabular-nums;white-space:nowrap}
+#splitDetail{flex:1;min-width:120px}
+#creditPane{border:1px solid #cddfd5;background:#f5faf6;border-radius:8px;padding:10px 12px;margin:10px 0}
+#creditPane p{margin:7px 0}#creditPane .actions{margin:6px 0}#creditQuery{width:100%;min-width:0;box-sizing:border-box}
+#creditRows{max-height:355px;overflow:auto;overscroll-behavior:contain}
+#creditRows article{font-size:13px;border-top:1px solid #cadcd3;padding:10px 2px;overflow-wrap:anywhere}
+#creditRows .flex{gap:5px}#creditRows select{padding:4px;font-size:13px;max-width:100%}
+#creditRows .creditText{white-space:pre-wrap;line-height:1.6;margin:4px 0;unicode-bidi:plaintext}
+#creditRows b{color:#765316}#creditRows .partial{color:#0e6855}
+#writeBox{margin:10px 0}
+#msg:not(:empty){padding:8px 0}
+#workspaceNote,#projectStatus,#targetDir,#retryStatus,#scanState,#attached{overflow-wrap:anywhere}
+#workspaceNote{margin:5px 0 0}#workspaceNote:empty,#scanState:empty,#retryStatus:empty{display:none}
+#projectStatus{font-size:14px;color:#105f54}
+#targetDir{padding:8px 12px;background:#e6f2e9;border-radius:6px;color:#105e52;font-size:14px;font-weight:600}
+
+#retryBox h3{font-size:16px;margin:0}#retryBox .actions{margin-top:8px}
+#retryCount{color:#105f54;font-weight:bold}#retryOptions label{font-size:14px}
+#retryStatus,#scanState{font-size:14px;color:#105f54;margin-top:8px}
+#issueRows{max-height:345px;overflow:auto;border-top:1px solid #c9ddd0}
+.issue{display:grid;grid-template-columns:minmax(155px,1fr) 2fr 2fr;align-items:start;gap:12px;padding:9px 4px;border-bottom:1px solid #d7e0d5;font-size:13px;color:#203c40;overflow-wrap:anywhere;white-space:pre-wrap}
+.issue span:first-child{color:#89501e}.issue span:last-child{color:#115f50}
+#attached>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#attached button{font-size:12px;padding:2px 8px}
+@media(max-width:740px){.issue{grid-template-columns:1fr;gap:4px}#retryBox{padding:12px}#workspace .actions{min-width:0;width:100%}}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #14806c;outline-offset:3px}
+@@REVIEW_CSS@@
+@@FLOW_CSS@@
+</style></head>
+<body>
+<header class="appBar"><div class="wrap flex">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#106b60"/><path d="M8 12h15M15.5 8v4m5 0c-1 6-5 10-12 13m3-10c2 5 6 8 11 10" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/><path d="m26 14 1.8 4.2L32 20l-4.2 1.8L26 26l-1.8-4.2L20 20l4.2-1.8Z" fill="#9deccc"/></svg>
+<h1>游戏翻译工作台</h1><span class="brandSub">Gemini</span></div>
+<div class="toolbar">
+<button class="quiet" id="switchProject" hidden aria-controls="startPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m15 4 4 4-4 4M4 8h15m-10 4-4 4 4 4m11-4H5"/></svg><span>切换项目</span></button>
+<button class="quiet" id="helpButton"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.4 2.7Q12 12.5 12 14m0 2.8v.1"/></svg>使用帮助</button>
+</div></div></header>
+<main class="wrap">
+<nav id="steps" aria-label="翻译步骤">
+<button id="stepSource" title="选择文件，自动筛选和切分" aria-controls="sourcePanel" aria-current="step"><i>1</i>准备原文</button><span></span>
+<button id="stepSend" title="创建项目或下载 ZIP 后，在这里复制指令" aria-controls="sendPanel" disabled><i>2</i>Gemini 翻译</button><span></span>
+<button id="stepCheck" title="切分原文后，可以在这里读取译文" aria-controls="checkPanel" disabled><i>3</i>检查与导出</button><span class="optional"></span>
+<button id="stepReview" title="读到有效译文后，可选第二轮校审" aria-controls="bilingual" disabled><i>4</i>双语校审<small>可选</small></button>
+</nav>
+<div id="startPanel">
+<section class="card starter">
+<div class="flex"><h2 id="startTitle">开始翻译</h2><span class="language">日语 <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg> 简体中文</span></div>
+<p id="startDesc">先在本机筛选和切分原文，再把生成的任务文件夹交给 Gemini。</p>
+<div id="dropArea">
+<svg class="papers" viewBox="0 0 148 98" fill="none" aria-hidden="true">
+<ellipse cx="73" cy="85" rx="55" ry="5" fill="#deece8"/>
+<g transform="rotate(-13 62 50)"><rect x="32" y="17" width="54" height="63" rx="6" fill="#d9efe8" stroke="#6eaa9d" stroke-width="1.6"/><path d="M42 31h27M42 40h21M42 49h17m-17 9h12" stroke="#76b7a8" stroke-width="3" stroke-linecap="round"/></g>
+<g transform="rotate(8 88 49)"><path d="M63 21a6 6 0 0 1 6-6h31l16 16v45a6 6 0 0 1-6 6H69a6 6 0 0 1-6-6Z" fill="white" stroke="#38897b" stroke-width="2"/><path d="M100 15v10q0 6 6 6h10" fill="#c2e8dc" stroke="#38897b" stroke-width="2"/><path d="M89.5 64V39m-10 10 10-10 10 10" stroke="#117567" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<path d="M121 8q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z" fill="#55b79e"/><path d="M22 5q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Z" fill="#e9b652"/><circle cx="129" cy="58" r="3" fill="#8ecab8"/><circle cx="16" cy="55" r="2" fill="#5dab97"/>
+</svg>
+<strong>把日文原文拖到这里</strong>
+<button id="pick" class="main"><svg viewBox="0 0 24 24"><path d="M4 19h16v-5M12 15V3M7 8l5-5 5 5"/></svg>选择原文文件</button>
+<small>单层 JSON、XUnity 译表、普通或漫画 TXT <span>·</span> 最大 64 MiB <span>·</span> 最多 50 万条待译</small>
+<input type="file" accept=".txt,.json,text/plain,application/json" hidden id="source">
+</div>
+<details id="firstHint"><summary>不确定该选哪个文件？</summary>
+<p>XUnity 游戏选 <code>_AutoGeneratedTranslations.txt</code>，按等号左侧原文重新翻译，右侧旧译留在本机对照。请使用固定的备份，游戏运行时可能追加记录。</p>
+<p>MTool 游戏选 <code>ManualTransFile.json</code>，其他单层的“日文原文 → 译文”字典也可以。RPG Maker 的 data 文件夹只用来辅助筛选，下一步再选。</p>
+<p>漫画选提取出的 <code>_汉化.txt</code> 或同格式 TXT。带有「[页码-框号-标识] 图片名」「原文」「译文」的文件会自动按框切分，无需选择图片。</p>
+<p>纯文本选日文 TXT，导出会保留原来的空行和缩进。数组、嵌套 JSON、游戏目录和压缩包不能直接作为原文。</p></details>
+</section>
+<section id="workspace" class="card">
+<div class="continueRow"><div class="iconTile"><svg viewBox="0 0 24 24"><path d="M3 18V6q0-2 2-2h4l2 3h8q2 0 2 2v2M3 18l2-7h17l-2 7q-.3 2-2 2H5q-2 0-2-2Z"/></svg></div>
+<div class="continueText"><h3>继续已有项目</h3><p>打开上次的任务文件夹，读取译文、续翻或校审。</p></div>
+<button id="openProject">打开项目文件夹</button></div>
+<div class="recentRow" id="recentRow" hidden><label for="recentList">最近项目</label><select id="recentList" hidden></select><button id="openRecent" hidden>继续项目</button></div>
+<small id="browserTip" hidden>使用 Chrome 或 Edge 打开此页可直接读写项目文件夹。当前可下载 ZIP，翻译后手动导入 TXT。</small>
+</section>
+</div>
+<p id="workspaceNote" class="muted" role="status"></p>
+<div id="seedBar" class="flex" hidden><span id="seedText"></span><button id="resetSeed">重新载入本次原文</button><button data-go="Check">导入已有译文</button></div>
+<div class="fileLine flex" id="fileLine" hidden><strong id="stats"></strong><span id="projectStatus"></span></div>
+<div id="msg" role="status"></div>
+<section class="card" id="sourcePanel" hidden>
+<div id="splitTitle" class="flex"><h2>准备原文</h2><button class="quiet" id="pickAgain">更换原文</button></div>
+<div id="splitBox" hidden>
+<div class="flex"><strong id="splitStatus" role="status"></strong><span class="flex"><b id="splitPercent"></b><button id="stopSplit" hidden>取消</button><button id="retrySplit" hidden>重新切分</button></span></div>
+<progress id="splitProgress" max="100" value="0" aria-label="原文切分进度"></progress>
+<div class="flex muted"><span id="splitDetail"></span><span id="splitTime"></span></div>
+<div id="comicNote" hidden>尽量把同页内容放在一起。每框算一行，框内换行会保留。合并时只填空白的「译文」栏。<span id="comicCheck"></span></div>
+<div id="unityNote" hidden>
+<p>按等号左侧日文重新翻译，右侧旧译留在本机供对照。收齐新译后可做全面校审，再导出新译表。</p>
+<span id="unityStats"></span> <button class="quiet" id="unityReport">下载保留行清单</button>
+</div>
+</div>
+<div id="buildActions" hidden>
+<p id="folderTip">选择“游戏任务”等存放位置，工作台会自动新建文件夹。每个子任务需单独打开一个 Gemini 对话。</p>
+<div class="actions"><div class="actions parallelControls" id="parallelSetup"><label>并行数 <input id="workers" type="number" required min="1" max="15" value="3"></label><label>每批 <input id="startBatchSize" type="number" required min="1" max="30000" value="100"> 份</label><button id="parallelStart" class="main">创建并行项目</button></div>
+<button id="folder">创建翻译项目（单对话）</button><button id="unityLink" hidden>关联已有任务</button><button id="pack">下载任务包 ZIP</button><button class="quiet" id="jumpOutput" data-go="Check">导入已有结果 →</button></div>
+</div>
+<div class="actions" id="alreadyBuilt" hidden><button class="main" id="backToTask" data-go="Send">查看翻译指令</button><button id="backToCheck" data-go="Check">检查与导出 →</button></div>
+<div id="writeBox" class="muted" hidden><span id="writeStatus" role="status"></span><progress id="writeProgress" max="1" value="0" aria-label="项目写入进度"></progress></div>
+<div id="settings">
+<div id="editGuard" hidden><span>当前任务的筛选与切分已锁定。修改设置会清空本页译文和校审进度，磁盘文件不受影响。</span> <button id="editPlan">解锁设置</button></div>
+<div id="planControls">
+<details id="filterOptions" class="fold"><summary>筛选与旧译 <small id="filterBrief">智能筛选 · data 参考 · 导入旧译</small></summary>
+<div id="kvPane" hidden>
+<div class="flex"><strong>筛选方式</strong><select id="kvScope" aria-label="翻译范围"><option value="smart">智能筛选 · 可复核</option><option value="ai">AiNiee 7.3 · 含非日文</option><optgroup label="兼容模式"><option value="safe">游戏正文 · 自动保护</option><option value="jp">仅日文和汉字</option><option value="wide">含英文短语</option></optgroup></select></div>
+<div id="aiSummary" hidden><div class="totals"><span><b id="filteredNum"></b>初筛跳过</span><span><b id="keptNum"></b>额外保留</span><span><b id="sentNum"></b>实际送译</span></div>
+<p class="muted" id="scopeNote"></p></div>
+<div id="roleArea" hidden>
+<div id="checklist"><button id="openReview">优先复核</button><span id="auditCounter" class="muted"></span></div>
+<p class="muted">仅 RPG Maker MV / MZ 游戏可选。用 data 辅助识别菜单文字和资源名。</p><div class="actions"><button id="roleFolderButton">选择 data 文件夹</button><button id="loadRoles">多选参考 JSON</button><button id="clearRoles" hidden>移除参考</button><input type="file" multiple accept=".json" hidden id="roleFiles"><input type="file" webkitdirectory multiple hidden id="roleFolder"></div>
+<details id="refPanel"><summary>可选 · 用 RPG Maker 数据核对界面与资源</summary>
+<p class="muted">选取同一款 MV / MZ 游戏的 www/data 或 data 文件夹，或多选其中的 System.json、Items.json、Map001.json 等。只读取所选文件夹第一层的标准数据库 JSON。界面文字优先送译，资源和脚本优先保护。同名冲突先保留，请复核。数据仅在本机比对，不会加入 Gemini 任务。</p></details>
+<p class="muted" id="roleNote" role="status"></p>
+</div>
+<p class="muted">有同一个游戏的旧译时，按原文匹配并沿用，默认只翻剩下的内容。</p><p class="muted" id="priorStatus"></p>
+<div class="actions"><button id="oldLoad">导入旧译 JSON</button><button id="oldRemove" hidden>移除旧译</button><button id="snapshot" hidden>下载合并底稿</button><input id="oldFile" type="file" accept=".json,application/json" hidden></div>
+<div class="actions"><label><input type="checkbox" id="redo"> 重译已有译文</label><label id="onlyRefLabel" hidden><input type="checkbox" id="onlyRef"> 仅选旧译表中的键</label></div>
+<label id="trustLabel" hidden><input type="checkbox" id="trust"> 旧译与原文相同时也视为已译</label>
+<details><summary>筛选规则与适用范围</summary>
+<p class="muted">先参照 AiNiee 7.3 的读取及通用规则初筛。智能模式会额外识别菜单和报错，复查保留前缀、混合语言和资源上下文。只含缩写、符号和编号的项目通常不需要翻译。浏览器不使用 MediaPipe 或 Magika，其他文件的候选集可能有差异。复核时可切换到“全部”逐条调整。若同一个键既作资源又作文字，单层字典无法区分两个用途，请优先保护。</p>
+<p class="muted">只支持单层字符串字典。键始终是日文原文。译文只写到右侧，原值非空且不同于键时默认保留。若两侧仅有花括号变量和对应的 MGRPH 编号不同，正文照常送译，合并时恢复右侧编号。旧译表按键匹配，与原文件无关的键会被拒绝。数字、事件编号、空值键和常见代码行会跳过。多行记录内部的换行被临时标记，不会被拆为多条。</p>
+
+<p class="muted">同为 .json 的 RPG Maker 游戏数据库、嵌套对象、数组和以英文 ID 为键的语言包不适用。请保留自己的原始备份。</p></details>
+</div>
+</details>
+<details id="splitOptions" class="fold"><summary>切分与提示词 <small id="splitBrief"></small></summary>
+<div class="options">
+<label>每份最多 <input type="number" id="lines" min="1" max="500" value="80"> <span id="splitUnit">行</span></label>
+<label>约 <input type="number" id="chars" min="200" max="50000" value="4000"> 字符</label>
+<label>前文 <input type="number" id="context" min="0" max="20" value="4"> <span id="contextUnit">行</span></label>
+</div>
+<p class="muted">行数或字符数达到上限就切成下一份，超长条目保持完整。前文只给 Gemini 参考，不重复翻译。</p>
+<details><summary>查看或编辑翻译提示词</summary>
+<textarea id="template" rows="13" aria-label="翻译提示词"></textarea>
+<button id="restore">恢复默认提示词</button><p class="muted">默认提示词参考 AiNiee 7.3 的翻译和润色模板，适用于游戏、漫画和小说。工作台会自动附上编号和格式要求。打开已有项目时沿用该项目保存的提示词。</p></details>
+</details>
+</div>
+<details id="reviewBox" hidden><summary id="summaryLine">筛选清单</summary><div id="reviewBody">
+<div id="editHint"><p class="muted">“送译”会把原文交给 Gemini。“保留现值”沿用文件内的值或匹配到的旧译。“还原原文”会在导出时将译值恢复为原键。新增或移除送译条目后请重新生成任务，已翻译的任务请用原合并页。</p></div>
+<div class="actions"><select id="kind" aria-label="筛选清单范围"><option class="smartOpt" value="priority">优先复核</option><option class="smartOpt" value="suspect">可能漏译</option><option class="smartOpt" value="secondary">其他待辨别</option><option class="smartOpt" value="manual">手动调整</option><option class="smartOpt" value="conflicts">同名冲突</option><option class="smartOpt" value="extra">补回初筛项目</option><option value="keep">候选中保留</option><option value="out">初筛后跳过</option><option value="pass">送译</option><option value="any">全部</option></select><input type="search" placeholder="搜索原文、原因或原序" aria-label="搜索筛选清单" id="query"><button id="exportAudit">下载筛选清单</button><button id="resetManual" hidden>撤销全部手动调整</button></div>
+<div class="flex"><span class="muted" id="hitCount"></span><div class="actions"><button id="backPage">上一页</button><button id="morePage">下一页</button></div></div>
+<div id="filterList"></div></div></details>
+<details id="creditPane" hidden><summary id="creditSummary">版权与网址保护</summary>
+<p class="muted">署名、版权声明和独立网址留在本机。正文里的网址会换成保护标记，合并时还原。初译、续翻和校审都按此清单处理，分片与行号可能跳号。</p>
+<p id="creditInfo" class="muted"></p>
+<input id="creditQuery" type="search" aria-label="筛选版权与网址" placeholder="查原文、原序或分片名，如 part_0037">
+<div class="flex"><small id="creditCount"></small><div class="actions"><button id="creditPrev">上一页</button><button id="creditNext">下一页</button></div></div>
+<div id="creditRows"></div>
+</details>
+</div>
+</section>
+<section id="sendPanel" class="card" hidden>
+<h2 id="sendTitle">交给 Gemini 翻译</h2>
+<div id="taskGuide">
+<div id="translationLanes" hidden></div>
+<div id="serialGuide">
+<div class="instruction"><b>1</b><div><h3>在 Gemini 中打开「任务 → 文件夹」</h3><p id="targetHelp">选择下方文件夹，里面有 TASK.txt、input 和 output。</p>
+<div id="targetDir" hidden></div></div></div>
+<div class="instruction"><b>2</b><div><h3>复制指令，粘贴到 Gemini 并发送</h3>
+<div class="actions parallelControls" id="serialAmountBox" hidden><label>每批 <input id="serialAmount" type="number" min="1" max="30000" required value="100"> 份</label><button id="serialApply">调整批次</button></div>
+<div class="batch-range" id="translationBatch" hidden>
+<div class="flex"><label for="translationRange">本轮翻译范围</label><select id="translationRange"></select></div>
+<small>每批使用同一个任务文件夹和术语表。选择范围后复制下方指令，完成后再换下一批，无需重新切分。</small>
+</div>
+<div class="actions"><button class="main" id="copy">复制任务指令</button><small id="copyMsg" role="status"></small></div>
+<details id="taskText"><summary>查看完整指令</summary><textarea id="task" aria-label="任务指令" readonly rows="5"></textarea></details>
+</div></div>
+</div>
+<div class="instruction"><b>3</b><div><h3>回到这里读取翻译结果</h3>
+<p id="returnNote">等 Gemini 写入 output 后再读取。中途停下也可以先检查进度。</p>
+<div class="actions"><button id="readNow">读取项目译文 →</button><button id="toImport" data-go="Check">导入翻译结果 →</button></div></div></div>
+</div>
+</section>
+<section id="checkPanel" class="card" hidden>
+<div class="flex"><h2 id="checkTitle">检查与导出</h2><span id="state" role="status"></span></div>
+<div id="bar"><div></div></div>
+<p id="checkGuide" role="status"></p>
+<div id="unityPartial" hidden><button id="unityTrial">下载阶段译表</button> <small>仅替换已通过检查的行。未完成、出错或被保护的行保留旧译，项目进度不变。</small></div>
+<div id="exportArea" hidden>
+<p id="unityExport" hidden>另存完整译表，只更新右侧译文。原文、顺序、注释和保留行不变。请把备份放在游戏翻译目录外。</p>
+<p id="comicExport" hidden>回填后的漫画 TXT 保留图片名、编号、日文原文和已有译文。导回原工具时请选择此文件，双语对照只供阅读。</p>
+<div id="exportLine" hidden><label>JSON 导出范围　<select id="jsonMode"><option id="tableMode" value="aiTable">AiNiee 译表 · 仅筛选范围</option><option value="all">完整文件 · 保留全部原键</option><option value="patch">仅已译项 · 跳过保留的原文</option><option id="keysMode" value="keys">只保留旧译表的键</option></select></label> <small id="exportNote"></small></div>
+<div class="actions"><button class="main" id="download" disabled>下载合并文件</button><button id="parallel" disabled>下载双语对照</button></div>
+</div>
+<div class="flex" id="qcLine" hidden><strong id="qcCount"></strong><button id="qcSave">下载逐条检查结果</button></div>
+<div class="actions" id="readLine"><button id="pull" class="main" hidden>读取项目译文</button><button id="toInstruction" data-go="Send">查看任务指令</button></div>
+<div id="boundOutput" class="muted"></div><div id="scanState" role="status"></div>
+<div id="retryRecovery" hidden>
+<strong id="retryRecoveryTitle"></strong>
+<p id="retryRecoveryDetail"></p>
+<p>如果刚刚删掉的是误建的续翻，取消这一轮的关联即可。原项目、其他轮次和磁盘文件都保留。若这轮已有需要的译文，请先恢复目录，再重新读取。</p>
+<div class="actions"><button class="main" id="unlinkMissing">取消这轮关联并重读</button><button id="recheckRetry">已恢复目录，重新读取</button></div>
+</div>
+<div id="checkLanes" hidden></div>
+<div class="actions" id="termWarning" hidden><span id="termWarningText"></span><button id="jumpConflicts">核对译名冲突</button></div>
+<div id="continueBox" hidden>
+<div class="flex"><h3>剩余内容分给多个对话</h3><div class="actions parallelControls"><label>并行数 <input id="continueWorkers" type="number" min="1" max="15" required value="3"></label><label>每批 <input id="continueBatchSize" type="number" required min="1" max="30000" value="100"> 份</label><button class="main" id="parallelContinue">并行续翻剩余</button></div></div>
+<p class="muted">先停下原任务，再点击生成。会重读所有已关联目录，只分配缺失或格式无效的行。已通过检查的行继续保留，原文件不变。</p>
+<div id="continueStatus" role="status"></div><progress id="continueProgress" hidden aria-label="并行续翻写入进度" max="1" value="0"></progress>
+</div>
+<details class="fold" id="problemList" hidden><summary>检查明细 <small id="problemCount"></small></summary><div id="pending"></div><div id="alerts" role="status"></div></details>
+<details class="fold" id="repairOptions" hidden><summary>续翻与修复 <small id="repairBrief">只处理未完成或有问题的行</small></summary>
+<div id="retryBox" hidden>
+<div class="flex"><h3>选择需要重翻的内容</h3><span id="retryCount"></span></div>
+<div class="options" id="retryOptions">
+<label><input type="checkbox" id="includeMissing" checked> 未完成 <b id="missingNum"></b></label>
+<label><input type="checkbox" id="includeBroken" checked> 格式错误 <b id="brokenNum"></b></label>
+<label><input type="checkbox" id="includeSuspect" checked> 疑似漏译或数字异常 <b id="suspectNum"></b></label>
+<label><input type="checkbox" id="includeMinor"> 同形词、装饰符等 <b id="minorNum"></b></label>
+</div>
+<div class="muted">只生成选中行，保留原文件名和编号。疑似问题由规则识别，可能包含人名或原本相同的词。可展开清单逐条调整。</div>
+<div class="muted" id="retryHint"></div>
+<details id="issueList"><summary>查看疑点并调整续翻范围</summary>
+<div class="actions"><select id="issueFilter" aria-label="问题类别"><option value="all">全部问题</option><option value="broken">格式错误</option><option value="suspect">疑似漏译或数字异常</option><option value="minor">同形词、装饰符等</option><option value="missing">未完成</option></select><button id="issuePrev">上一页</button><span id="issuePage" class="muted"></span><button id="issueNext">下一页</button></div>
+<div id="issueRows"></div></details>
+<div class="actions"><button id="retryTask" class="main">生成续翻任务</button><button id="retryZip">下载续翻 ZIP</button>
+<button id="attachRetry">关联已有续翻目录</button><button id="addRetryFiles">导入续翻 TXT</button><input type="file" id="retryFiles" multiple accept=".txt" hidden></div>
+<div id="attached" class="muted"></div><div id="retryStatus" role="status"></div>
+</div>
+</details>
+<div id="reviewOffer" class="flex" hidden><div><h3 id="offerTitle">还想再核对一遍？</h3><p id="offerHint">让 Gemini 对照原文提出修改建议，你来决定是否接受。</p></div><button id="jumpReview" data-go="Review">双语校审 →</button></div>
+<details id="manualOptions" class="fold"><summary>手动导入译文 <small>output 文件夹、TXT 或粘贴回复</small></summary>
+<div class="actions"><button id="chooseOutput">手动选择 output</button>
+<button id="load">选择全部译文 TXT</button><input type="file" accept=".txt,text/plain" multiple hidden id="results"></div>
+<p class="muted">手动导入会替换当前读取结果。请一次选齐初译 TXT，续翻文件在“续翻与修复”中单独导入。</p>
+<details><summary>也可以粘贴带编号的回复</summary>
+<textarea id="paste" rows="6" aria-label="带编号的回复" placeholder="可按任意顺序粘贴多份译文，保留原来的行号与方括号标识。"></textarea><button id="validate">核对粘贴内容</button></details></details>
+</section>
+@@REVIEW@@
+<aside id="tools" hidden aria-label="项目工具">
+<details id="termsPanel">
+<summary>项目术语表　<span id="termCount">0 条</span></summary>
+<div class="termPad">
+<p class="muted">读取项目译文时自动收集新词。译名有分歧的原词会保留在“译名冲突”中，校审前再核对。导出和新任务只使用无冲突译名。</p>
+<div class="actions">
+<button id="termRead">同步项目术语</button><button id="termImport">导入 TSV</button><input type="file" accept=".tsv,.txt" hidden id="termFile">
+<button id="termDownload">导出术语表</button><button id="termExtract">从初译提取候选</button>
+<button id="undoTermRevision" hidden>撤销本次校订</button>
+</div>
+<div class="actions" id="termInputs"><input id="termSource" aria-label="术语原文" placeholder="日文原词"><input id="termTarget" aria-label="术语译名" placeholder="统一译名"><input id="termNote" aria-label="术语备注" placeholder="类别或备注（可选）"><button id="termAdd">添加或更新</button></div>
+<div class="actions"><select id="termTab" aria-label="术语分类"><option value="terms">已采用</option><option value="candidates">待确认</option><option value="conflicts">译名冲突</option></select><input type="search" id="termQuery" placeholder="搜索原文、译名或备注" aria-label="搜索术语">
+<button id="termPrev">上一页</button><span id="termPage" class="muted"></span><button id="termNext">下一页</button></div>
+<div id="termRows"></div>
+<div id="termMsg" role="status" class="muted"></div>
+<small>普通 TSV 按原文、译名、备注三列导入。有分歧的译名留待确认。项目专用的校订 TSV 会直接更新匹配的旧条目，在本页继续编辑或刷新前可撤销。只影响之后生成的任务，原文件保持不变。</small>
+</div></details>
+<details id="previewPanel"><summary id="previewTitle">原文与译文对照</summary>
+<div id="preview" class="flex"><h2>分片对照</h2><div class="actions"><button id="prev">上一份</button><span id="part"></span><button id="next">下一份</button></div></div>
+<div class="row head"><span id="numberTitle">行号</span><span id="lhs">日语原文</span><span id="oldHeading" hidden>原文件旧译</span><span id="rhs">简体中文</span></div><div id="rows"></div>
+</details>
+<details id="backupOptions"><summary>备份项目设置</summary>
+<div id="projectBar" hidden><button id="saveProject">备份合并页</button><span class="muted">备份保存原文和切分设置，译文请保留在 output。换浏览器或使用 ZIP 时，可用备份重新导入译文。请把备份放在共享目录外。</span></div>
+</details>
+</aside>
+<footer id="localNote"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 12l2 2 4-5"/></svg>文件在本机处理，页面不会自动上传或调用 API</footer>
+</main>
+<dialog id="help" aria-labelledby="helpTitle">
+<div class="flex"><h2 id="helpTitle">使用帮助</h2><button class="quiet" id="closeHelp" autofocus>关闭 ×</button></div>
+<h3>第一次翻译</h3><p>选择原文并创建项目。并行项目中，每个 Gemini 对话只选对应的“任务01”等子目录。单对话项目直接选“翻译_…”目录。复制指令并发送，完成后回来读取项目译文，检查通过就能下载。</p>
+<h3>下次接着做</h3><p>同一浏览器打开“最近项目”，或选择含 TASK.txt 的项目文件夹。旧版选含“本地合并页.html”的外层目录。没有记录时先打开备份，或用相同原文和设置重新切分。</p>
+<h3>续翻和校审怎么选？</h3>
+<p><b>中途停了、漏行或标记损坏</b>　先读取项目译文，在“检查与导出”展开“续翻与修复”，只重翻选中的行。完成后再读一次，工作台会合并已关联的目录。</p>
+<p><b>想改进措辞、统一人名</b>　进入“双语校审”，默认全面核对。校审结果会列出前后对比和理由，接受后还要点击合并。</p>
+<h3>换账号或开新对话怎么继续？</h3>
+<p>等要接手的那一组停写。进入“Gemini 翻译”，设置每批份数，直接点对应卡片的“复制任务指令”。换号后在新对话中选择该组原来的子文件夹，粘贴并发送。其他组可继续工作。若正在自动接力，请先结束接力。</p>
+<h3>能自动接着翻下一批吗？</h3>
+<p>可在并行翻译页展开“自动接力试验”。先用单对话测试验证 Gemini 能否等待新文件。工作台只在本机分发清单，无法唤醒已结束的 Gemini 对话。接力时保持页面打开，先暂停普通任务，再给每个对话发一次对应的接力指令。</p>
+<h3>每批结束后怎么做？</h3>
+<p>工作台每 30 秒只读检查进度。每次复制都会从本组清单中选取下一批缺失文件，并附带近期译例。无冲突的术语会在备份后同步到本组，存在分歧的译名留到校审前核对。已有同名译文即使有格式错误也会跳过，最后可按缺行另建续翻。</p>
+<h3>其他工具有什么用？</h3>
+<p><b>多个对话</b>　选 1 到 15 个任务，分片不足时自动减少。若已在翻译，先停下并读取项目译文，在“检查与导出”点“并行续翻剩余”。每个对话只选自己的任务子文件夹，用对应指令。统一读回时保留原编号，无需移动文件。</p>
+<p><b>术语表</b>　每个任务从同一份已采用的术语开始，之后各记新词。读取项目译文时统一去重，译名冲突可逐条选择。建议先统一译名，再创建全面校审。并行校审也按子文件夹分配，读回后统一处理建议。</p>
+<p><b>ZIP 和备份</b>　浏览器不支持文件夹时，下载并解压 ZIP，翻译后手动导入 TXT。原文和设置请另外备份，不要把备份交给 Gemini。</p>
+<p><b>大文件</b>　每批数量指每个对话处理的分片数，默认 100 份。修改只影响接下来复制的指令，已经发出的指令不变。每批选相同的文件夹，完成后换下一批并重新复制指令。</p>
+<details><summary>支持的格式和限制</summary><p class="muted">支持 UTF-8（可带 BOM）与带 BOM 的 UTF-16 LE / BE。AiNiee 范围采用 UTF-8、四格缩进及 Windows 换行，其他模式按原编码输出。TXT 保留换行、缩进、行尾空白及空行。MTool 完整 JSON 保留原键、顺序和外层排版。两种格式均保护常见占位符、标签、转义码及可识别的外层引号。不处理压缩包、游戏工程或字幕时间轴。残留假名、标点单独成行、数字变化等会提示复核。关闭前请下载译文，重新打开后需使用同一份原文和相同的筛选设置。</p></details>
+</dialog>
+<script id="seed" type="application/json">@@SEED@@</script>
+<script id="promptdata" type="text/plain">@@PROMPT@@</script>
+<script id="engine">
+'use strict';
+@@ENGINE@@
+</script>
+<script>
+'use strict';
+@@JS@@
+</script></body></html>

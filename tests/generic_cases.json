@@ -1,0 +1,244 @@
+[
+  {
+    "name": "町の掲示板と英語メニュー",
+    "data": {
+      "info:星見広場": "info:星見広場",
+      "昼の市は噴水の前で開かれます。": "",
+      "Market Hours": "Market Hours",
+      "「今日は何を探しているの？」": "「今日は何を探しているの？」",
+      "New Game": "New Game",
+      "Return to Harbor": "Return to Harbor",
+      "BGS 音量": "BGS 音量",
+      "SE 音量": "SE 音量",
+      "地下通路:B2F": "地下通路:B2F",
+      "続きから": "続きから",
+      "EV019": "EV019",
+      "0": "0",
+      "０４２": "０４２",
+      "☆★☆": "☆★☆",
+      "\\C[3]\\V[2]\\C[0]": "\\C[3]\\V[2]\\C[0]",
+      "%actor_name%": "%actor_name%",
+      "img/faces/旅人.png": "img/faces/旅人.png",
+      "BGM/Harbor.ogg": "BGM/Harbor.ogg",
+      "UI_BGS_一時停止 1": "UI_BGS_一時停止 1",
+      "遊び方": "玩法说明",
+      "音楽の設定": "音乐设置"
+    },
+    "mustSend": [
+      "info:星見広場",
+      "昼の市は噴水の前で開かれます。",
+      "「今日は何を探しているの？」",
+      "地下通路:B2F",
+      "続きから"
+    ],
+    "mustKeep": [
+      "EV019",
+      "0",
+      "０４２",
+      "☆★☆",
+      "\\C[3]\\V[2]\\C[0]",
+      "%actor_name%",
+      "img/faces/旅人.png",
+      "BGM/Harbor.ogg",
+      "UI_BGS_一時停止 1"
+    ],
+    "review": [
+      "Market Hours",
+      "New Game",
+      "Return to Harbor",
+      "BGS 音量",
+      "SE 音量"
+    ],
+    "filled": [
+      "遊び方",
+      "音楽の設定"
+    ]
+  },
+  {
+    "name": "台詞の改行と制御記号",
+    "data": {
+      "　「\\N[1]さん、お届け物です！」 ": "　「\\N[1]さん、お届け物です！」 ",
+      "合言葉は『星』。\r\n　声に出さずに覚えてね。": "合言葉は『星』。\r\n　声に出さずに覚えてね。",
+      "<b>月の鍵</b>を拾った！": "<b>月の鍵</b>を拾った！",
+      "残り時間は%02d分です。": "残り時間は%02d分です。",
+      "{{nickname}}は{count}個の貝を集めた。": "  ",
+      "\\I[42] ポイント +%1": "\\I[42] ポイント +%1",
+      "雨が止んだら\\n出かけよう。": "雨が止んだら\\n出かけよう。",
+      "ｶｷﾞを使う": "ｶｷﾞを使う",
+      "森への道 🐾": "森への道 🐾",
+      "": "",
+      "\n": "\n",
+      "　\t ": "　\t ",
+      "\\n": "\\n",
+      "%1$s": "%1$s",
+      "{hero}": "{hero}",
+      "{{coins}}": "{{coins}}",
+      "<b></b>": "<b></b>",
+      "const meter = 2;": "const meter = 2;",
+      "☁️": "☁️",
+      "Save": "Save",
+      "Load": "Load",
+      "MAP02: Old Harbor": "MAP02: Old Harbor",
+      "旅人 / Guest": "旅人 / Guest",
+      "図鑑を開く": "打开图鉴"
+    },
+    "mustSend": [
+      "　「\\N[1]さん、お届け物です！」 ",
+      "合言葉は『星』。\r\n　声に出さずに覚えてね。",
+      "<b>月の鍵</b>を拾った！",
+      "残り時間は%02d分です。",
+      "{{nickname}}は{count}個の貝を集めた。",
+      "\\I[42] ポイント +%1",
+      "雨が止んだら\\n出かけよう。",
+      "ｶｷﾞを使う",
+      "森への道 🐾"
+    ],
+    "mustKeep": [
+      "",
+      "\n",
+      "　\t ",
+      "\\n",
+      "%1$s",
+      "{hero}",
+      "{{coins}}",
+      "<b></b>",
+      "const meter = 2;",
+      "☁️"
+    ],
+    "review": [
+      "Save",
+      "Load",
+      "MAP02: Old Harbor",
+      "旅人 / Guest"
+    ],
+    "filled": [
+      "図鑑を開く"
+    ]
+  },
+  {
+    "name": "音效资源与同名操作",
+    "data": {
+      "Cursor2": "Cursor2",
+      "Button03": "Button03",
+      "Save": "Save",
+      "Load": "Load",
+      "Step": "Step",
+      "Move04": "Move04",
+      "Audio_119": "Audio_119",
+      "weather_cache_key": "weather_cache_key",
+      "FX_SE_音量調整 3": "FX_SE_音量調整 3",
+      "BGS/波音.ogg": "BGS/波音.ogg",
+      "MapData/砂丘.json": "MapData/砂丘.json",
+      "maps/渓谷.webp": "maps/渓谷.webp",
+      "A-Za-z0-9": "A-Za-z0-9",
+      "\\I[6]": "\\I[6]",
+      "12.75": "12.75",
+      "#DEADBEEF": "#DEADBEEF",
+      "音量を調整します。": "音量を調整します。",
+      "音を消す": "音を消す",
+      "効果音：%d": "効果音：%d",
+      "「小さな足音が聞こえる……」": "「小さな足音が聞こえる……」",
+      "BGS を小さくする": "BGS を小さくする",
+      "BGM/音量を変更": "BGM/音量を変更",
+      "Select a sound.": "Select a sound.",
+      "環境音": "环境音"
+    },
+    "mustSend": [
+      "音量を調整します。",
+      "音を消す",
+      "効果音：%d",
+      "「小さな足音が聞こえる……」"
+    ],
+    "mustKeep": [
+      "Cursor2",
+      "Button03",
+      "Move04",
+      "Audio_119",
+      "weather_cache_key",
+      "FX_SE_音量調整 3",
+      "BGS/波音.ogg",
+      "MapData/砂丘.json",
+      "maps/渓谷.webp",
+      "A-Za-z0-9",
+      "\\I[6]",
+      "12.75",
+      "#DEADBEEF"
+    ],
+    "review": [
+      "Save",
+      "Load",
+      "Step",
+      "BGS を小さくする",
+      "BGM/音量を変更",
+      "Select a sound."
+    ],
+    "filled": [
+      "環境音"
+    ]
+  },
+  {
+    "name": "多语商店和按键名称",
+    "data": {
+      "買う": "買う",
+      "売る": "売る",
+      "交換用の星が足りません。": "交換用の星が足りません。",
+      "%1を%2個、購入しますか？": "%1を%2個、購入しますか？",
+      "今なら半額です！\nまたのお越しを。": "今なら半額です！\nまたのお越しを。",
+      "Échanger": "Échanger",
+      "상점으로 돌아가기": "상점으로 돌아가기",
+      "Volver a la tienda": "Volver a la tienda",
+      "Предметы": "Предметы",
+      "购买记录": "购买记录",
+      "Bonus x2": "Bonus x2",
+      "Page Up": "Page Up",
+      "PRESS START": "PRESS START",
+      "bonus_reward": "bonus_reward",
+      "R2": "R2",
+      "♪ 旅立ち / Departure": "♪ 旅立ち / Departure",
+      "event_403": "event_403",
+      "0012": "0012",
+      "9": "9",
+      "__proto__": "__proto__",
+      "%currency%": "%currency%",
+      "\\C[1]": "\\C[1]",
+      "shop/item_03.jpg": "shop/item_03.jpg",
+      "uniform vec4 tint;": "uniform vec4 tint;",
+      "\\C[2]価格\\C[0]": "\\C[2]价格\\C[0]",
+      "値段表": "价目表"
+    },
+    "mustSend": [
+      "買う",
+      "売る",
+      "交換用の星が足りません。",
+      "%1を%2個、購入しますか？",
+      "今なら半額です！\nまたのお越しを。"
+    ],
+    "mustKeep": [
+      "event_403",
+      "0012",
+      "9",
+      "__proto__",
+      "%currency%",
+      "\\C[1]",
+      "shop/item_03.jpg",
+      "uniform vec4 tint;"
+    ],
+    "review": [
+      "Échanger",
+      "상점으로 돌아가기",
+      "Volver a la tienda",
+      "Предметы",
+      "购买记录",
+      "Bonus x2",
+      "Page Up",
+      "PRESS START",
+      "bonus_reward",
+      "R2",
+      "♪ 旅立ち / Departure"
+    ],
+    "filled": [
+      "\\C[2]価格\\C[0]",
+      "値段表"
+    ]
+  }
+]

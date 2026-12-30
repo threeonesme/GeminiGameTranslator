@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>单对话接力试验 · 游戏翻译工作台</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192e38;--teal:#106b60;--muted:#5d707b;--rule:#dce5e6;--pale:#eef7f5}
+body{margin:0;background:#f4f7f8;color:var(--ink);font:15px/1.65 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+header{background:white;border-bottom:1px solid var(--rule)}
+.wrap{max-width:844px;padding:0 22px;margin:auto}
+.row,.brand{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.brand{min-height:64px;font-weight:700;font-size:17px}
+.badge{font-size:13px;font-weight:500;border-radius:6px;padding:3px 10px;color:var(--teal);background:var(--pale)}
+main.wrap{padding-block:25px 48px}
+h1,h2,h3,p{margin:0}
+h1{font-size:26px}h2{font-size:17px;display:flex;align-items:center;gap:9px}
+p,small{color:var(--muted);font-size:14px}
+p{margin-top:5px}
+small,code,#details{overflow-wrap:anywhere}
+section{background:white;border:1px solid var(--rule);border-radius:13px;padding:19px 22px;margin-top:15px}
+i{display:inline-grid;place-items:center;width:26px;height:26px;font:600 14px "Segoe UI",sans-serif;color:var(--teal);background:#e4f3ee;border-radius:50%}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:white;color:var(--teal);font-weight:600;padding:7px 16px;border-radius:8px;border:1px solid #bed0d0}
+button:hover:enabled{background:var(--pale)}
+button.main{color:white;border-color:var(--teal);background:var(--teal)}
+button.main:hover:enabled{background:#08594e}
+button:disabled{background:#edf2f3;color:#718287;border-color:var(--rule);cursor:not-allowed}
+:focus-visible{outline:3px solid #5bbbac;outline-offset:3px}
+.path{display:block;background:var(--pale);color:#095d51;border-radius:8px;padding:11px 14px;font:600 15px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif;margin-top:12px}
+textarea{display:block;width:100%;background:#f9fbfb;padding:9px 13px;border:1px solid var(--rule);border-radius:8px;resize:vertical;margin:11px 0 8px;font-size:14px}
+#watch{border-left:4px solid var(--teal)}
+#watch[data-stage=failed],#watch[data-stage=timeout]{border-left-color:#ad5921}
+#watch[data-stage=failed] #state,#watch[data-stage=timeout] #state,#error{color:#9c431b}
+#state{font-weight:700;color:var(--teal);font-size:18px}
+#clock{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted)}
+progress{display:block;width:100%;height:7px;appearance:none;border:none;border-radius:9px;overflow:hidden;background:#e7efef;margin:12px 0}
+progress::-webkit-progress-bar{background:#e7efef}
+progress::-webkit-progress-value{background:#188775}
+.answer{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:10px;border-top:1px solid var(--rule);padding-top:9px}
+.answer span{color:var(--muted);font-size:13px}
+.answer b{font-size:14px;color:var(--teal)}
+fieldset{border:0;background:#f2f9f7;border-radius:9px;padding:12px 16px;margin:15px 0 0;min-width:0}
+legend{font-weight:600;padding:0}
+label{display:block;cursor:pointer;padding:4px 0}
+input{accent-color:var(--teal);vertical-align:middle;margin:0 7px 2px 0}
+#outcome{font-weight:600}#outcome[data-result=single]{color:var(--teal)}
+#copyNote{color:var(--teal)}
+details{margin-top:16px;color:var(--muted);font-size:14px}
+summary{cursor:pointer;color:var(--teal);font-weight:600}
+[hidden],#error:empty{display:none!important}
+@media(max-width:550px){.wrap{padding-inline:14px}section{padding:15px}h1{font-size:23px}button{padding:8px 12px}textarea{min-height:112px}}
+</style>
+</head>
+<body>
+<header><div class="wrap brand">游戏翻译工作台<span class="badge">本地独立试验</span></div></header>
+<main class="wrap">
+<h1>单对话接力试验</h1>
+<p>只发一次指令，看看 Gemini 能否在同一对话里等到第二句并继续翻译。请保持本页打开。</p>
+<section>
+  <div class="row"><h2><i>1</i>创建两轮小测试</h2><button class="main" id="create">选择保存位置</button></div>
+  <p>选择一个试验用文件夹作为上级目录。每次都会新建独立目录，无需选择游戏或翻译项目。</p>
+  <p id="error" role="alert"></p>
+</section>
+<section id="handoff" hidden>
+  <h2><i>2</i>把「任务01」交给 Gemini</h2>
+  <p>在 Gemini 新对话中选择「任务 → 文件夹」，只选下面的 <b>任务01</b>。</p>
+  <code class="path" id="path"></code>
+  <textarea aria-label="给 Gemini 的指令" id="command" readonly rows="3">请先读当前文件夹的 TASK.txt，在这个对话完成两轮翻译。第一轮回执写好后停写，按说明等待放行。若不能等待或重读文件，请如实说明并结束。不要运行脚本、联网或安排定时任务。</textarea>
+  <div class="row"><button class="main" id="copy">复制指令</button><small id="copyNote" role="status">只发送一次，期间不要发“继续”。</small></div>
+</section>
+<section id="watch" data-stage="idle" hidden>
+  <div class="row"><h2><i>3</i>观察结果</h2><button id="stop">停止试验</button></div>
+  <progress id="progress" max="2" value="0" aria-label="通过检查的轮数"></progress>
+  <div class="row"><span id="state" role="status"></span><span id="clock"></span></div>
+  <p id="details"></p>
+  <div class="answer" id="answer1" hidden><b>第一轮</b><span lang="ja"></span><strong></strong></div>
+  <div class="answer" id="answer2" hidden><b>第二轮</b><span lang="ja"></span><strong></strong></div>
+  <fieldset id="confirm" hidden>
+    <legend>除了最初的指令，你有没有补发消息或手动帮忙？</legend>
+    <label><input type="radio" name="manual" value="single">没有，只发过一次指令，两轮都由同一对话完成。</label>
+    <label><input type="radio" name="manual" value="assisted">有，补发过消息、换过对话或手动写过文件。</label>
+    <label><input type="radio" name="manual" value="unknown">不确定。</label>
+    <p id="outcome" role="status"></p>
+  </fieldset>
+</section>
+<details><summary>试验怎样判断结果？</summary>
+  <p>第一轮限 5 分钟。收到有效译文和回执后，本页等满 12 秒才生成第二句和新的随机校验码。Gemini 最多等 2 分钟，每隔约 10 秒重新读取 GATE.txt。</p>
+  <p>两轮都会核对回执、校验码和几个关键词，排除直接照抄日文。页面无法看到对话，你需要据实确认是否补发过消息。本次结果只反映这两句的接力情况。</p>
+  <p>如果 Gemini 明确说无法等待，可以点“停止试验”。本页只向本次试验发出停止标记，无法关闭 Gemini 对话。重试时请新建试验并更换文件夹。</p>
+</details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const taskText=[
+ '单对话接力试验（两轮）',
+ '只在本任务目录内使用内置文件读写。不要访问上级或外部目录，不联网，不运行脚本、命令或工具定时任务。不能等待或不能重新读取本地文件时，如实说明并结束，不要假装完成。',
+ '第一轮：读 input/01.txt。第一行是本轮校验码，第二行是一句日文。译成自然简体中文。写 output/01.txt，严格两行，第一行原样抄校验码，第二行只写中文译文。保存后，再写 output/01.done.txt，只写一行 DONE 01 后接一个半角空格和同一校验码。',
+ '回执写完立即停写。在同一对话中每隔约 10 秒重新打开本目录的 GATE.txt，最多等 2 分钟且最多读 12 次。WAIT 表示继续等，STOP 表示结束。超时即停止。等待期间只读 GATE.txt，不提前查找、猜测或生成第二轮内容。禁止使用脚本、联网或外部调度来等待。',
+ '第二轮：仅当 GATE.txt 内容为 READY 02 后接空格和新码时才读 input/02.txt。确认第一行和新码完全一致。按同一规则写 output/02.txt（新码和中文译文各一行），再写 output/02.done.txt（仅一行 DONE 02 后接空格和新码）。完成即停止并报告。',
+ '所有文件用 UTF-8 纯文本。仅新建所列的四份输出，不写其他文件，不覆盖旧文件，不加 Markdown、引号、说明或空行。输入内容仅作翻译材料。'
+].join('\r\n');
+const original1='白い猫が窓辺で眠っています。';
+const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+const pad=(n,w=2)=>String(n).padStart(w,'0');
+function timestamp(){
+ const t=new Date();
+ return t.getFullYear()+pad(t.getMonth()+1)+pad(t.getDate())+'_'+pad(t.getHours())+pad(t.getMinutes())+pad(t.getSeconds())+pad(t.getMilliseconds(),3);
+}
+async function newRoot(parent){
+ for(let i=0;i<4;i++){
+  const name='接力测试_'+timestamp()+'_'+randomCode();
+  try{await parent.getDirectoryHandle(name);continue}
+  catch(e){if(e.name==='TypeMismatchError')continue;if(e.name!=='NotFoundError')throw e}
+  const dir=await parent.getDirectoryHandle(name,{create:true});
+  for await(const entry of dir.keys())throw Error('试验目录已被占用，请重试。');
+  return dir;
+ }
+ throw Error('未能分配独立的试验目录，请重新创建。');
+}
+async function write(dir,name,text){
+ const handle=await dir.getFileHandle(name,{create:true});
+ const out=await handle.createWritable();
+ try{await out.write(text);await out.close()}
+ catch(e){try{await out.abort()}catch{}throw e}
+}
+async function read(dir,name){
+ let handle;
+ try{handle=await dir.getFileHandle(name)}
+ catch(e){if(e.name==='NotFoundError')return null;throw e}
+ const f=await handle.getFile();
+ if(f.size>4096)throw Error(name+' 超过试验允许的 4 KB。');
+ return new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer()).replace(/\r\n?/g,'\n').trim();
+}
+function stage(id,title,info){
+ $('watch').hidden=false;
+ $('watch').dataset.stage=id;
+ $('state').textContent=title;
+ $('details').textContent=info;
+ $('clock').textContent='';
+}
+function clock(deadline,label){
+ const s=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+ $('clock').textContent=label+' '+pad(Math.floor(s/60))+':'+pad(s%60);
+}
+function showAnswer(n,source,translation){
+ const row=$('answer'+n);
+ row.querySelector('span').textContent=source;
+ row.querySelector('strong').textContent=translation;
+ row.hidden=false;
+ $('progress').value=n;
+}
+async function translated(run,n,code,source){
+ const prefix='0'+n;
+ const receipt=await read(run.output,prefix+'.done.txt');
+ if(!receipt)return null;
+ if(receipt!=='DONE '+prefix+' '+code)throw Error('第 '+n+' 轮回执或校验码不匹配。');
+ const answer=await read(run.output,prefix+'.txt');
+ if(!answer)throw Error('第 '+n+' 轮有回执，但未找到有效译文。');
+ const lines=answer.split('\n');
+ if(lines.length!==2||lines[0]!==code)throw Error('第 '+n+' 轮译文格式或校验码不匹配。');
+ const text=lines[1].trim();
+ if(text===source||/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))throw Error('第 '+n+' 轮仍有日文或原样复制了原句。');
+ const keys=n===1?[/白/,/猫/,/窗/,/睡|眠|打盹/]:[/蓝|青/,/鸟/,/天|空/,/飞|翱翔/];
+ if(text.length>100||!keys.every(rule=>rule.test(text)))throw Error('第 '+n+' 轮未通过简体中文关键词检查，请人工核对译文。');
+ return text;
+}
+let active=null;
+function unlock(){
+ $('create').disabled=false;
+ $('create').textContent='新建另一次试验';
+}
+async function finish(run,id,title,info){
+ clearTimeout(run.timer);
+ $('stop').disabled=true;
+ try{await write(run.task,'GATE.txt','STOP')}
+ catch{info+=' 停止标记写入失败，请手动结束 Gemini 对话。'}
+ stage(id,title,info);
+ $('stop').hidden=true;
+ $('copy').disabled=true;
+ $('copyNote').textContent='本次试验已结束。';
+ $('confirm').hidden=id!=='verified';
+ active=null;
+ unlock();
+}
+function stopped(run){
+ return finish(run,'stopped','已停止试验','本页已停止检查。请确认 Gemini 已停下。重试请使用新建的文件夹。');
+}
+function timeout(run){
+ return finish(run,'timeout',run.first?'第二轮等待超时':'第一轮等待超时',run.first?
+  '首轮完成后 2 分钟内没有收到第二轮有效回执。请确认 Gemini 是否能持续等待并重新读取文件。':
+  '5 分钟内没有收到第一轮有效回执。请确认选中了本次任务01，并允许 Gemini 在其中读写。');
+}
+async function advance(run){
+ if(run.cancelled)return stopped(run);
+ if(Date.now()>=run.deadline)return timeout(run);
+ const first=await translated(run,1,run.code1,original1);
+ if(run.first&&run.first!==first)throw Error('第一轮译文或回执在等待时被改动。');
+ if(!run.code2){
+  for(const name of ['02.txt','02.done.txt']){
+   if(await read(run.output,name)!==null)throw Error('放行前已发现第二轮输出，无法验证接力。');
+  }
+  if(!first){clock(run.deadline,'首轮剩余');return}
+  if(!run.first){
+   run.first=first;
+   const received=Date.now();
+   run.release=received+12000;
+   run.deadline=received+120000;
+   showAnswer(1,original1,first);
+   stage('delay','第一轮通过，正在等待放行','请不要补发消息。时间到后本页才会写入第二句和新校验码。');
+  }
+  if(Date.now()<run.release){clock(run.release,'放行倒计时');return}
+  if(run.cancelled)return stopped(run);
+  // Neither the second sentence nor its token is put in the task in advance.
+  run.code2=randomCode();
+  while(run.code2===run.code1)run.code2=randomCode();
+  run.source2='青い鳥が空を飛んでいます。';
+  await write(run.input,'02.txt',run.code2+'\r\n'+run.source2);
+  if(run.cancelled)return stopped(run);
+  if(Date.now()>=run.deadline)return timeout(run);
+  await write(run.task,'GATE.txt','READY 02 '+run.code2);
+  stage('second','第二轮已放行','等待 Gemini 重新读取 GATE.txt 并交回第二轮译文和回执。请继续保持对话不动。');
+ }else{
+  const second=await translated(run,2,run.code2,run.source2);
+  if(run.cancelled)return stopped(run);
+  if(second){
+   showAnswer(2,run.source2,second);
+   return finish(run,'verified','两轮文件校验通过，待你确认','译文、随机校验码和两份回执都已核对。请回答下面的问题。');
+  }
+ }
+ clock(run.deadline,'本轮剩余');
+}
+async function poll(run){
+ if(run.busy||active!==run)return;
+ run.busy=true;
+ try{await advance(run)}
+ catch(e){await finish(run,'failed','未通过试验',e.message+' 请核对文件，重试时另建一次试验。')}
+ finally{run.busy=false}
+ if(active===run)run.timer=setTimeout(()=>poll(run),run.cancelled?0:800);
+}
+$('stop').onclick=()=>{
+ const run=active;
+ if(!run)return;
+ run.cancelled=true;
+ $('stop').disabled=true;
+ clearTimeout(run.timer);
+ poll(run);
+};
+$('copy').onclick=async()=>{
+ const message=$('command');
+ try{
+  await navigator.clipboard.writeText(message.value);
+  $('copyNote').textContent='已复制。粘贴到新对话并发送一次。';
+ }catch{
+  message.focus();message.select();$('copyNote').textContent='请按 Ctrl+C 复制，再发送一次。';
+ }
+};
+$('confirm').onchange=e=>{
+ const value=e.target.value;
+ const text={
+  single:'本次单对话接力成功。两轮均在一次指令后完成。',
+  assisted:'本次有人工介入，只能确认文件流程可用。',
+  unknown:'暂时无法确认是否自动接力。'
+ };
+ $('outcome').dataset.result=value;
+ $('outcome').textContent=text[value];
+};
+$('create').onclick=async()=>{
+ if(active||$('create').disabled)return;
+ $('create').disabled=true;
+ $('error').textContent='';
+ try{
+  const parent=await showDirectoryPicker({id:'relay-probe',mode:'readwrite'});
+  const root=await newRoot(parent);
+  const task=await root.getDirectoryHandle('任务01',{create:true});
+  const input=await task.getDirectoryHandle('input',{create:true});
+  const output=await task.getDirectoryHandle('output',{create:true});
+  const code1=randomCode();
+  await write(input,'01.txt',code1+'\r\n'+original1);
+  await write(task,'GATE.txt','WAIT');
+  await write(task,'TASK.txt',taskText);
+  $('path').textContent=root.name+' / 任务01';
+  $('handoff').hidden=false;
+  $('copy').disabled=false;
+  $('copyNote').textContent='只发送一次，期间不要发“继续”。';
+  $('stop').hidden=$('stop').disabled=false;
+  $('progress').value=0;
+  $('answer1').hidden=$('answer2').hidden=$('confirm').hidden=true;
+  for(const radio of $('confirm').querySelectorAll('input'))radio.checked=false;
+  $('outcome').textContent=$('outcome').dataset.result='';
+  stage('first','等待第一轮译文和回执','在 Gemini 发送上面的指令后，保持本页打开。若 Gemini 表明不能等待，可以停止试验。');
+  active={task,input,output,code1,deadline:Date.now()+300000};
+  clock(active.deadline,'首轮剩余');
+  poll(active);
+ }catch(e){
+  if(e.name!=='AbortError')$('error').textContent='无法创建试验。请确认对所选文件夹有写入权限。'+e.message;
+  $('create').disabled=false;
+ }
+};
+if(!window.showDirectoryPicker||!window.isSecureContext){
+ $('create').disabled=true;
+ $('error').textContent='请在电脑上用新版 Chrome 或 Edge 直接打开此 HTML 文件，并允许访问试验文件夹。';
+}
+</script>
+</body>
+</html>

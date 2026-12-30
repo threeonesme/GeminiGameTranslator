@@ -1,0 +1,53 @@
+#bilingual{scroll-margin-top:12px}
+#bilingual h3{margin:0;font-size:17px}
+#bilingual,#bilingual p,#mergedStatus{overflow-wrap:anywhere}
+#workspace a,#bilingual a,.muted a{color:#106756;font-weight:600}
+#termsPanel{border:1px solid #cfdfd6;background:#f7faf5;border-radius:8px}
+#termsPanel summary{padding:11px 15px}
+#termCount{font-size:13px;color:#517267}
+.termPad{border-top:1px solid #d6e2db;padding:8px 14px 14px}
+#termRows{max-height:330px;overflow:auto}
+#termMsg,#mergedStatus,#reviewMsg{white-space:pre-wrap;font-size:14px;color:#126353}
+#termMsg:not(:empty),#mergedStatus:not(:empty){margin:9px 0}
+#termInputs input,#decisionQuery,#termQuery{padding:7px 10px;background:#fff;border:1px solid #bdcec2;border-radius:5px;flex:1;min-width:100px;max-width:100%}
+#termInputs #termNote{flex:1.3}
+.termRow{display:grid;grid-template-columns:1fr 1fr 1.4fr auto;gap:10px;padding:7px 3px;font-size:13px;align-items:center;border-top:1px solid #dce5de}
+.termRow span:nth-child(2){color:#106756;font-weight:bold}
+.termRow button,.review-item button{font-size:13px;padding:4px 12px}
+.termRow button+button{margin-left:6px}
+#reviewSetup{padding:16px 0 12px}
+#reviewConflict{color:#80501e;background:#fff4df;padding:9px 12px;border-radius:8px;margin-top:10px;font-size:14px}
+#reviewConflict span{flex:1 1 240px}
+#reviewResolveTerms{font-weight:600;font-size:13px}
+#gapLabel,#partialLabel{display:block;background:#fff4da;padding:8px 12px;margin:9px 0;color:#754617;border-radius:6px}
+#reviewRun{padding:13px 16px;background:#e8f3eb;color:#125d50;border-radius:7px}
+#reviewRun .actions{margin:6px 0 0}
+#reviewRun textarea{font-size:13px}
+#reviewProblems:not(:empty){background:#fcf0e4;border-radius:6px;padding:10px 14px;max-height:160px;overflow:auto;white-space:pre-wrap;color:#883a27;font-size:13px}
+#reviewStatus,#decisionTotals{font-weight:600;color:#126353;font-size:14px}
+#decisionArea,#reviewFinish{padding-top:12px;margin-top:12px;border-top:1px solid #cfdbd4}
+#decisionQuery{max-width:440px}
+.review-item{border:1px solid #d5dfd6;border-radius:8px;margin:12px 0;background:#fff;overflow:hidden}
+.review-item .flex{background:#f4f6ef;padding:8px 12px;font-size:13px;gap:6px}
+.review-item .flex .actions{margin:0;gap:6px}
+.review-item[data-choice="accept"]{border-color:#84b7a9}
+.review-item[data-choice="accept"] .flex{background:#e6f3eb}
+.review-item[data-choice="reject"] .flex{background:#f8eee3}
+.review-pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.review-pair div{padding:12px 15px;white-space:pre-wrap;font-size:15px;line-height:1.65}
+.review-pair div+div{border-left:1px solid #e2e8e4}
+.review-pair b,.review-why b{display:block;color:#526863;font-size:12px;margin-bottom:3px}
+.review-pair mark{color:#883b29;background:#ffe5d8;border-radius:3px}
+.review-pair div:last-child mark{color:#065342;background:#cbeedc}
+.review-why{padding:10px 15px;border-top:1px solid #e1e9e2;font-size:14px;white-space:pre-wrap}
+.review-why b{display:inline;margin-right:12px}
+#reviewFinish{background:#fffef9;padding:9px 0}
+#reviewFinish .actions{margin:0 0 6px}
+#reviewFinish small{display:block}
+@media(max-width:800px){
+ .review-pair{grid-template-columns:minmax(0,1fr)}
+ .review-pair div+div{border-left:none;border-top:1px solid #e2e8e4}
+ .termRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #termInputs input{flex-basis:120px}
+ .review-item .actions button{padding:4px 7px}
+}
