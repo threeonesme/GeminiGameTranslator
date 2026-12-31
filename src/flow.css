@@ -35,6 +35,14 @@ textarea{background:#f9fbfb}
 .card,#workspace,#tools{margin:0 0 16px;background:#fff;border:1px solid var(--rule);border-radius:16px;padding:28px 32px;box-shadow:0 3px 9px #223e4a05,0 1px 2px #223e4a04;overflow-wrap:anywhere}
 .language{font-size:13px;font-weight:600;border-radius:8px;color:#36605e;background:#edf6f3;padding:5px 12px;gap:7px}
 #dropArea{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px;margin-top:22px;padding:24px 16px 26px;border:1.5px dashed #88bbb1;background:radial-gradient(ellipse at center,#f7fcfb,#f2faf8);border-radius:13px;text-align:center}
+.sourceChoices{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#renpyPick{padding:11px 20px;font-size:15px}
+#renpyNote{border-top:1px solid #cce1dc;margin-top:12px;padding-top:12px;font-size:14px}
+#renpyNote label{font-weight:650;color:#115d52}
+#renpyNote p,#renpyExport{margin:6px 0 0;font-size:14px;line-height:1.65}
+#renpyWarning,#renpyOldWarning{color:#955315;margin-top:8px}
+@media(min-width:801px){#previewPanel.renpyGrid .row{grid-template-columns:minmax(120px,.8fr) repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){#previewPanel.renpyGrid .row{grid-template-columns:minmax(0,1fr)}#previewPanel.renpyGrid .row span{grid-column:1}.sourceChoices,#renpyPick{width:100%}}
 #dropArea.hover{background:#def4ec;border-color:var(--teal)}
 .papers{width:127px;height:85px}
 #dropArea strong{font-size:17px}

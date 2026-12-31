@@ -9,7 +9,10 @@ if(typeof document==='undefined'){
     const plan=prepareReview(review.job,review.base,review.mode,review.terms);
     self.postMessage({type:'review',plan});return;
    }
-   if(!args[0]){
+   if(!args[0]&&options.renpy){
+    args[0]=await renpyRead(file,args[1]);
+    self.postMessage({type:'source',d:args[0]});
+   }else if(!args[0]){
     const bytes=await file.arrayBuffer();
     workProgress(5,'识别文件编码');
     try{args[0]=unpack(bytes)}catch{throw Error('请使用 UTF-8 或带 BOM 的 UTF-16 原文。')}

@@ -81,7 +81,7 @@ function prepareReview(job,base,mode='full',terms=[]){
    if(context.length>=6)break;
    for(const n of numbers){
     const r=job.rows[n-1+offset];
-    if(!r||r.localOnly||used.has(r.n))continue;
+    if(!r||r.localOnly||used.has(r.n)||job.renpy&&r.file!==job.rows[n-1].file)continue;
     const item=pair(r),length=JSON.stringify(item).length;
     if(length>budget)continue;
     context.push(item);used.add(r.n);budget-=length;
@@ -120,8 +120,9 @@ function prepareReview(job,base,mode='full',terms=[]){
  }
  flush();
  const task=[
-  (job.comic?'日中漫画双语校审　/　':'日中游戏文本双语校审　/　')+id,
+  (job.renpy?'Ren’Py 双语校审　/　':job.comic?'日中漫画双语校审　/　':'日中游戏文本双语校审　/　')+id,
   reviewModes[mode],
+  ...(job.renpy?['对照实际原文（包括英语或日语）和本轮简体中文译文，只校对正文。相邻编号可能来自不同脚本。保留原有变量、格式和换行标记，不补写引号外壳、方括号、角色名或脚本。']:[]),
   ...(job.xunity?['每条 XUnity 记录只校对本轮译文。保留换行和富文本标记，译文中不加原键、等号、注释或转义符。']:[]),
   ...(job.comic?['漫画每个编号对应一个文本框。pageGroup 相同只表示同页。气泡用语要简短，保留拟声词和断句，不合框、不移句、不猜缺字或添加说话人。']:[]),
   ...(job.kv?['游戏译表的每条记录独立回填。保留选项之间的区别，不把原键、路径或已移除的前缀写入译文。']:[]),

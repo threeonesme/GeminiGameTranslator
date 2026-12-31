@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PAGE = ROOT / "Gemini_游戏翻译工作台.html"
-ENGINE = ("zipjob", "txsplit", "txfilter", "decide", "roles", "txkv", "comic", "xunity", "credits", "protection", "glossary", "reviewcore", "worker")
+ENGINE = ("zipjob", "txsplit", "txfilter", "decide", "roles", "txkv", "comic", "xunity", "renpy", "renpyjob", "credits", "protection", "glossary", "reviewcore", "worker")
 UI = ("txaudit", "projects", "progress", "parallel", "workspace", "resume", "terms", "termsync", "bilingual", "creditui", "flow", "monitor", "relaypacket", "relayterms", "relay", "relayui", "handoff", "handoffui", "parallelui", "txui")
 
 def render():

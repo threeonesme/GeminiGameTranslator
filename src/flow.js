@@ -146,6 +146,8 @@ function syncFlow(){
  const unit=job?.comic?'框':'行';
  $('splitUnit').textContent=$('contextUnit').textContent=unit;
  $('comicNote').hidden=$('comicExport').hidden=!job?.comic;
+ $('renpyNote').hidden=$('renpyExport').hidden=!job?.renpy;
+ $('renpyRedo').disabled=busy||locked;
  $('unityNote').hidden=!job?.xunity;
  $('unityLink').hidden=!job?.xunity||!window.showDirectoryPicker;
  $('unityLink').disabled=busy;
@@ -182,7 +184,7 @@ function syncFlow(){
 steps.forEach(key=>$('step'+key).onclick=()=>navigateTo(key));
 for(const button of document.querySelectorAll('[data-go]'))button.onclick=()=>navigateTo(button.dataset.go);
 $('switchProject').onclick=()=>{switching=!switching;syncFlow();window.scrollTo(0,0)};
-$('pickAgain').onclick=()=>$('source').click();
+$('pickAgain').onclick=()=>$(current?.renpy?'renpyFolder':'source').click();
 $('readNow').onclick=()=>{navigateTo('Check');return scanOutputs()};
 $('jumpConflicts').onclick=$('reviewResolveTerms').onclick;
 $('toInstruction').onclick=()=>{

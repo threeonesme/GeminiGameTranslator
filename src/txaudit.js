@@ -107,17 +107,18 @@ function describeQC(){
  $('qcCount').textContent='已收齐 '+(job.sendBlocks-missing.length)+' / '+job.sendBlocks+' 份　·　需处理 '+result.errors.length+' 项　·　提醒 '+result.warn.length+' 项';
  if(missing.length)$('pending').textContent='尚缺或须修复　'+missing.slice(0,10).join('、')+(missing.length>10?' 等 '+missing.length+' 份。完整列表可下载。':'');
 }
+function rowPosition(r){return job.renpy?r.pos:'页框 '+r.pos}
 $('qcSave').onclick=()=>{
  if(!result||!job)return;
  const a=['任务 '+job.id+'　'+$('qcCount').textContent,'','须先修复',...(result.errors.length?result.errors:['无']),'','缺失或无效的编号'];
- for(const r of job.rows)if(!result.found.has(r.n))a.push('part_'+z(r.part,4)+'.txt　'+r.tag+'　'+(r.pos?'页框 '+r.pos+'　':'')+JSON.stringify(r.line));
+ for(const r of job.rows)if(!result.found.has(r.n))a.push('part_'+z(r.part,4)+'.txt　'+r.tag+'　'+(r.pos?rowPosition(r)+'　':'')+JSON.stringify(r.line));
  if(result.applied)a.push('','已采用续翻 '+result.applied+' 行。');
  if(result.notices?.length)a.push('','续翻检查记录',...result.notices);
  a.push('','以下是建议复核的条目，提醒不等于误译。');
  for(const warn of result.warn){
   const id=warn.match(/^\[[0-9A-F]{8}-(\d{5,6})\]/),r=id&&job.rows[+id[1]-1];
   if(!r){a.push(warn);continue}
-  a.push('',warn,'part_'+z(r.part,4)+'.txt　'+(r.pos?'页框 '+r.pos:'原序 '+(r.i/2+1)),'日　'+r.line,'中　'+(result.found.get(r.n)||'—'));
+  a.push('',warn,'part_'+z(r.part,4)+'.txt　'+(r.pos?rowPosition(r):'原序 '+(r.i/2+1)),(job.renpy?'原　':'日　')+r.line,'中　'+(result.found.get(r.n)||'—'));
  }
  save('译文检查_'+job.id+'.txt','\uFEFF'+a.join('\r\n'));
 };

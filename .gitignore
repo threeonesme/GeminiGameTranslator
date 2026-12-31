@@ -35,6 +35,7 @@
 !/docs/review-task.png
 !/docs/send.png
 !/docs/split.png
+!/docs/renpy-folder.png
 !/docs/xunity.png
 !/docs/使用指南.md
 !/docs/文件格式与回填.md
@@ -118,6 +119,8 @@
 !/src/txui.js
 !/src/worker.js
 !/src/workspace.js
+!/src/renpy.js
+!/src/renpyjob.js
 !/src/xunity.js
 !/src/zipjob.js
 
@@ -150,6 +153,7 @@
 !/tests/test_review_prompt.py
 !/tests/test_termsync.py
 !/tests/test_translation_prompt.py
+!/tests/test_renpy.py
 !/tests/test_xunity.py
 !/tests/ui_steps.py
 
@@ -162,3 +166,22 @@
 !/接力试验/
 /接力试验/*
 !/接力试验/单对话测试.html
+!/docs/练习/RenPy/
+/docs/练习/RenPy/*
+!/docs/练习/RenPy/schinese/
+/docs/练习/RenPy/schinese/*
+!/docs/练习/RenPy/schinese/script.rpy
+!/docs/练习/RenPy/schinese/ui/
+/docs/练习/RenPy/schinese/ui/*
+!/docs/练习/RenPy/schinese/ui/screens.rpy
+!/docs/练习/RenPy/参考结果/
+/docs/练习/RenPy/参考结果/*
+!/docs/练习/RenPy/参考结果/schinese/
+/docs/练习/RenPy/参考结果/schinese/*
+!/docs/练习/RenPy/参考结果/schinese/script.rpy
+!/docs/练习/RenPy/参考结果/schinese/ui/
+/docs/练习/RenPy/参考结果/schinese/ui/*
+!/docs/练习/RenPy/参考结果/schinese/ui/screens.rpy
+!/docs/练习/RenPy/示例回复/
+/docs/练习/RenPy/示例回复/*
+!/docs/练习/RenPy/示例回复/part_0001.txt

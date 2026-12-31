@@ -27,8 +27,8 @@ function splitState(state){
  elapsedSplit();
 }
 function startSplit(doc,args,options,delay){
- const file=doc.file;
- const description=doc.name+(file?' · '+(file.size/1048576).toFixed(2)+' MiB':'');
+ const file=doc.renpy?doc.files:doc.file;
+ const description=doc.name+(doc.renpy?' · Ren’Py':file?' · '+(file.size/1048576).toFixed(2)+' MiB':'');
  splitState('busy');
  showSplit(1,doc.d?'准备重新切分':'读取原文',description);
  return new Promise((resolve,reject)=>{

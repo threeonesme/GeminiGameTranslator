@@ -1,5 +1,9 @@
 let creditPage=0;
 function splitSummary(){
+ if(job.renpy){
+  return ['Ren’Py · '+job.language,job.d.layout.length+' 个脚本',job.records.length.toLocaleString()+' 条原文',
+   sentCount(job)?sentCount(job).toLocaleString()+' 条待译，分成 '+job.sendBlocks+' 份':'没有待译项，可直接导出'].join('　·　');
+ }
  if(job.xunity){
   const kept=job.records.length-sentCount(job);
   return ['XUnity 译表',job.records.length.toLocaleString()+' 行',sentCount(job).toLocaleString()+' 条重译',kept?kept.toLocaleString()+' 行保留':'',job.sendBlocks?'共 '+job.sendBlocks.toLocaleString()+' 份':'可直接导出'].filter(Boolean).join('　·　');
@@ -23,8 +27,8 @@ function renderCreditList(){
  const query=$('creditQuery').value.trim().toLowerCase();
  const rows=[];
  for(const hit of hits){
-  const r=job.rows[hit.n-1],text=job.kv||job.comic||job.xunity?job.records[hit.index].key:job.parts[2*hit.index];
-  const label=(job.comic?'页框 '+job.records[hit.index].pos:'原序 '+(hit.index+1))+(r?' · part_'+z(r.part,4)+' · 第 '+r.local+' 行':' · 原筛选已保留');
+  const r=job.rows[hit.n-1],text=job.kv||job.comic||job.xunity||job.renpy?job.records[hit.index].key:job.parts[2*hit.index];
+  const label=(job.renpy?job.records[hit.index].pos:job.comic?'页框 '+job.records[hit.index].pos:'原序 '+(hit.index+1))+(r?' · part_'+z(r.part,4)+' · 第 '+r.local+' 行':' · 原筛选已保留');
   if(!query||[text,label,hit.reason,r?.tag||''].some(s=>s.toLowerCase().includes(query)))rows.push({hit,text,label,r});
  }
  const limit=15;

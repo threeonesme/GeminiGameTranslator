@@ -1,6 +1,7 @@
 """Run each published example in an offline browser and compare the exported bytes."""
 import os
 from pathlib import Path
+from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -34,6 +35,24 @@ def verify(page, examples, workbench=PAGE):
         assert download.value.suggested_filename == output, name
         assert download.value.path().read_bytes() == (files / "参考结果" / output).read_bytes(), name
         print("PASS", name, count, "→", output)
+
+    files = examples / "RenPy"
+    page.goto(workbench.as_uri())
+    page.set_input_files("#renpyFolder", files / "schinese")
+    expect(page.locator("#splitStatus")).to_have_text("切分完成")
+    assert page.evaluate("job.renpy && job.existing===1 && job.sendBlocks===1 && sentCount(job)===4")
+    page.click("#jumpOutput")
+    load_translations(page, [str(files / "示例回复" / "part_0001.txt")])
+    assert page.evaluate("result.ok && result.found.size===4")
+    with page.expect_download() as download:
+        page.click("#download")
+    assert download.value.suggested_filename == "schinese_简中.zip"
+    expected = files / "参考结果"
+    with ZipFile(download.value.path()) as archive:
+        assert set(archive.namelist()) == {"schinese/script.rpy", "schinese/ui/screens.rpy"}
+        for name in archive.namelist():
+            assert archive.read(name) == (expected / name).read_bytes(), name
+    print("PASS RenPy/schinese 4 → schinese_简中.zip")
 
 
 def main():

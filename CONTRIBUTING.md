@@ -43,9 +43,11 @@ node tests/test_relaypacket.js
 
 [练习原文](./docs/练习/ManualTransFile.json) 应切出 6 行、1 份。按默认设置导入 [示例回复](./docs/练习/示例回复/part_0001.txt)，选择完整文件后，将结果与 [参考 JSON](./docs/练习/参考结果/ManualTransFile_简中.json) 比对。改变任务编号规则时请同步更新对应示例回复和截图。
 
-修改解析、编号或输出格式后，运行 `python -B -X utf8 tests/test_guide_examples.py`。该脚本逐类载入 MTool、XUnity、漫画分框和普通 TXT 的练习原文，用同组的示例回复导出并逐字节比较参考结果。保留样例文件的编码与行尾，不要混用分组。
+修改解析、编号或输出格式后，运行 `python -B -X utf8 tests/test_guide_examples.py`。该脚本逐类载入 MTool、XUnity、漫画分框、普通 TXT 和 Ren’Py 的练习原文，用同组的示例回复导出并逐字节比较参考结果。保留样例文件的编码与行尾，不要混用分组。
 
-仅构建离线图文手册时需要安装 markdown-it-py。脚本读取指定的 Git 版本，核对截图和内部链接，再把图文手册及四组练习文件写入独立 ZIP。默认从 HEAD 构建，输出文件已存在时请指定新路径。
+Ren’Py 另运行 `python -B -X utf8 tests/test_renpy.py`。使用[文件夹练习](./docs/文件格式与回填.md#renpy)手动验证时，选择整个 `docs/练习/RenPy/schinese`，导入同组示例回复。解压译文 ZIP，核对两份脚本的相对路径、4 条新译和 1 条保留的旧译。
+
+仅构建离线图文手册时需要安装 markdown-it-py。脚本读取指定的 Git 版本，核对截图和内部链接，再把图文手册及五组练习文件写入独立 ZIP。默认从 HEAD 构建，输出文件已存在时请指定新路径。
 
 ~~~powershell
 python -m pip install markdown-it-py

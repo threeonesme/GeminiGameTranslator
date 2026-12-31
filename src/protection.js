@@ -21,7 +21,7 @@ function creditLayout(j,detections,options={}){
  detections.forEach((hit,index)=>{
   if(!hit)return;
   const row=byIndex.get(index);
-  const text=j.kv||j.comic||j.xunity?j.records[index].key:j.parts[2*index];
+  const text=j.kv||j.comic||j.xunity||j.renpy?j.records[index].key:j.parts[2*index];
   const rest=unlinkedText(text,addressSpans(text));
   const canSend=!!row&&hit.kind!=='url'&&/[\p{L}]/u.test(rest.replace(kvPlaceholder,''));
   j.creditHits.push({...hit,index,n:row?.n,canSend});
@@ -101,7 +101,7 @@ function applyCreditChoices(j,choices){
  j.credits=choices;j.excludedTerms=new Set();j.localCount=0;j.mixedCount=0;
  for(const hit of j.creditHits){
   const r=hit.n?j.rows[hit.n-1]:null;
-  const rec=j.kv||j.comic||j.xunity?j.records[hit.index]:null;
+  const rec=j.kv||j.comic||j.xunity||j.renpy?j.records[hit.index]:null;
   const text=rec?rec.key:j.parts[2*hit.index];
   const action=choices.get(hit.index);
   const spans=action==='body'&&hit.canSend?addressSpans(text):hit.spans;

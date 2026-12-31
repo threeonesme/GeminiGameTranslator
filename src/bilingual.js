@@ -76,14 +76,14 @@ function syncReview(){
  if(report)syncDecisionStats();
  syncFlow();
  if(reviewed()){
-  $('download').textContent=job.kv?'下载校审后的 JSON':job.xunity?'下载校审后的 XUnity 译表':job.comic?'下载校审后的漫画 TXT':'下载校审后的 TXT';
+  $('download').textContent=job.renpy?'下载 Ren’Py 翻译 ZIP':job.kv?'下载校审后的 JSON':job.xunity?'下载校审后的 XUnity 译表':job.comic?'下载校审后的漫画 TXT':'下载校审后的 TXT';
   $('state').textContent='已合并校审　'+receivedCount(job,result)+' / '+sentCount(job)+' 行';
  }
 }
 function makeReviewPlan(mode,terms){
- const rows=job.rows.map(({n,line,masked,tag,localOnly,page})=>({n,line,masked,tag,localOnly,page}));
+ const rows=job.rows.map(({n,line,masked,tag,localOnly,page,file})=>({n,line,masked,tag,localOnly,page,file}));
  const {found,masked,suspect,placement}=reviewDraft;
- const review={job:{id:job.id,comic:job.comic,xunity:job.xunity,kv:job.kv,rows,excludedTerms:job.excludedTerms},base:{found,masked,suspect,placement},mode,terms};
+ const review={job:{id:job.id,comic:job.comic,xunity:job.xunity,renpy:job.renpy,kv:job.kv,rows,excludedTerms:job.excludedTerms},base:{found,masked,suspect,placement},mode,terms};
  return new Promise((resolve,reject)=>{
   const url=URL.createObjectURL(new Blob([$('engine').textContent],{type:'text/javascript'}));
   let w;
@@ -404,7 +404,7 @@ function decisionRow(c){
  item.className='review-item';item.dataset.choice=choice;
  const head=document.createElement('div'),tools=document.createElement('div');
  head.className='flex';tools.className='actions';
- head.append((row.pos?'页框 '+row.pos+'　·　':'')+row.tag+'　·　校审第 '+c.part+' 份　·　'+({pending:'待确认',accept:'已接受',reject:'保留初译'})[choice]);
+ head.append((row.pos?rowPosition(row)+'　·　':'')+row.tag+'　·　校审第 '+c.part+' 份　·　'+({pending:'待确认',accept:'已接受',reject:'保留初译'})[choice]);
  for(const [action,title] of [['accept','接受'],['reject','保留初译'],['reset','撤销选择']]){
   const b=document.createElement('button');b.textContent=title;b.dataset.action=action;
   if(action==='reset')b.disabled=choice==='pending';
@@ -414,11 +414,11 @@ function decisionRow(c){
  }
  head.append(tools);
  const pair=document.createElement('div');pair.className='review-pair';
- for(const [i,label] of ['日文原文','初译','校审建议'].entries()){
+ for(const [i,label] of [job.renpy?'脚本原文':'日文原文','初译','校审建议'].entries()){
   const col=document.createElement('div'),name=document.createElement('b');name.textContent=label;col.append(name);
   if(!i){
    col.append(row.line);
-   if(job.xunity){
+   if(job.xunity||job.renpy){
     const prior=document.createElement('small');
     prior.className='unityOld';prior.textContent='原文件旧译　'+(job.records[row.i/2].base||'未填写');col.append(prior);
    }
@@ -444,7 +444,7 @@ function syncDecisionStats(){
  $('applyReview').disabled=!accepted||reviewed()||(partial&&!$('applyPartial').checked);
  $('restoreDraft').disabled=!reviewed();
  $('reviewDownload').disabled=!result?.ok||(!reviewed()&&!!accepted);
- $('reviewDownload').textContent=reviewed()?'下载校审稿':'下载当前译文';
+ $('reviewDownload').textContent=job?.renpy?'下载 Ren’Py 翻译 ZIP':reviewed()?'下载校审稿':'下载当前译文';
  $('saveChanges').disabled=!reviewReport.changes.length;
 }
 function renderDecisions(){

@@ -11,6 +11,9 @@ function setDocument(doc){
  current.credits=new Map(cfg?.credits||[]);
  current.aliases=cfg?!!cfg.aliases:true;
  // Saved TXT jobs predating comic support keep their line-based IDs.
+ current.renpy=!!(cfg?cfg.renpy:doc.renpy);
+ if(current.renpy&&cfg)current.d.layout=cfg.renpyLayout;
+ $('renpyRedo').checked=!!cfg?.renpyRedo;
  current.comic=cfg?!!cfg.comic:undefined;
  current.xunity=cfg?!!cfg.xunity:xunityFile(doc.name);
  $('creditPane').open=false;$('creditQuery').value='';creditPage=0;
@@ -32,11 +35,21 @@ function describeKV(){
  $('onlyRefLabel').hidden=$('keysMode').hidden=$('oldRemove').hidden=!prior;
  $('trustLabel').hidden=!prior||$('redo').checked;
  $('snapshot').hidden=!(prior&&job?.kv);
- $('lhs').textContent=kv?'日文原键（保持不变）':job?.comic?'框内原文':'日语原文';
+ $('lhs').textContent=kv?'日文原键（保持不变）':job?.renpy?'脚本原文':job?.comic?'框内原文':'日语原文';
  $('rhs').textContent=kv?'简中译文（写入值）':job?.comic?'回填译文':'简体中文';
- $('numberTitle').textContent=kv?'原序':job?.comic?'页-框':'行号';
- $('oldHeading').hidden=!job?.xunity;
- $('previewPanel').classList.toggle('unityGrid',!!job?.xunity);
+ $('numberTitle').textContent=kv?'原序':job?.renpy?'文件 · 行号':job?.comic?'页-框':'行号';
+ $('oldHeading').hidden=!(job?.xunity||job?.renpy);
+ $('previewPanel').classList.toggle('unityGrid',!!(job?.xunity||job?.renpy));
+ $('previewPanel').classList.toggle('renpyGrid',!!job?.renpy);
+ if(job?.renpy){
+  $('rhs').textContent='本轮译文';
+  $('renpyStats').textContent='已有 '+job.existing.toLocaleString()+' 条译文与原文不同。';
+  $('renpyHint').textContent=(job.renpyRedo?'按原文重新翻译，旧译留在本机对照。':'只翻译空白或与原文相同的条目，保留其他旧译。')+'导出 ZIP 保留原文件名和子目录。';
+  $('renpyWarning').hidden=!job.skipped.length;
+  $('renpyOldWarning').hidden=!job.oldWarnings.length;
+  $('renpyOldCount').textContent=job.oldWarnings.length+' 条旧译的变量、标签或换行与原文不同，建议核对。';
+  $('renpySkipCount').textContent=job.skipped.length+' 处未识别或需人工检查，将原样保留。';
+ }
  if(job?.xunity){
   $('rhs').textContent='本轮译文';
   $('unityStats').textContent='已有 '+job.existing.toLocaleString()+' 条旧译。'+(job.broken?job.broken.toLocaleString()+' 行格式异常，已保留。':'');
@@ -68,8 +81,8 @@ function preview(){
  const rows=group.map(r=>{
   const el=document.createElement('div');el.className='row';
   const cells=[r.pos||String(1+r.i/2),r.line];
-  if(job.xunity)cells.push(job.records[r.i/2].base||'—');
-  cells.push(r.localOnly?(job.xunity?'沿用旧译':'本地保留原文'):result?.found.get(r.n)||'—');
+  if(job.xunity||job.renpy)cells.push(job.records[r.i/2].base||'—');
+  cells.push(r.localOnly?(job.xunity||job.renpy?'沿用旧译':'本地保留原文'):result?.found.get(r.n)||'—');
   for(const v of cells){const c=document.createElement('span');c.textContent=v;el.append(c)}
   return el;
  });
@@ -80,7 +93,7 @@ function refresh(message='',keepLayout=false){
  describeQC();
 
  $('preview').hidden=$('rows').hidden=document.querySelector('.row.head').hidden=!job?.rows.length;
- $('download').textContent=job?job.kv?'下载合并后的 JSON':job.xunity?'下载重译后的 XUnity 译表':job.comic?'下载回填后的漫画 TXT':'下载合并后的中文 TXT':'下载合并文件';
+ $('download').textContent=job?job.renpy?'下载 Ren’Py 翻译 ZIP':job.kv?'下载合并后的 JSON':job.xunity?'下载重译后的 XUnity 译表':job.comic?'下载回填后的漫画 TXT':'下载合并后的中文 TXT':'下载合并文件';
  $('copyMsg').textContent='';
  const sent=sentCount(job),done=receivedCount(job,result);
  $('state').textContent=!job?'请检查输入':(result?.ok?'已对齐':result?'已读入':'等待译文')+'　'+done.toLocaleString()+' / '+sent.toLocaleString()+' 行';
@@ -116,6 +129,7 @@ async function configure({newSource=false,delay=0}={}){
   if(!$('template').value.trim())throw Error('提示词不能为空。');
   const args=[current.d,current.name,+$('lines').value,+$('chars').value,+$('context').value,$('template').value.trim()];
   const options={scope:$('kvScope').value,ref:prior,roles:roleMap,overrides,redo:$('redo').checked,trust:!!prior&&$('trust').checked,onlyRef:!!prior&&$('onlyRef').checked};
+  options.renpy=current.renpy;options.renpyRedo=$('renpyRedo').checked;
   options.comic=current.comic;options.xunity=current.xunity;options.aliases=current.aliases;options.originalLayout=current.originalLayout;options.credits=current.credits;
   const planned=await startSplit(current,args,options,delay);
   if(ticket!==cycle||!planned)return false;
@@ -161,6 +175,27 @@ $('oldFile').onchange=async()=>{
 $('task').value=commands;
 $('restore').onclick=()=>{$('template').value=originalPrompt;configure()};
 $('pick').onclick=()=>$('source').click();$('load').onclick=()=>$('results').click();
+$('renpyPick').hidden=!('webkitdirectory' in $('renpyFolder'));
+$('renpyPick').onclick=()=>$('renpyFolder').click();
+$('renpyFolder').onchange=()=>{
+ const input=$('renpyFolder'),entries=Array.from(input.files);
+ input.value='';
+ if(!entries.length)return;
+ const name=entries[0].webkitRelativePath.split('/')[0];
+ const files=entries.filter(file=>/\.rpy$/i.test(file.name)).map(file=>({path:file.webkitRelativePath,file}));
+ return setDocument({name,files,renpy:true,kv:false});
+};
+$('renpyRedo').onchange=()=>{if(current?.renpy)configure()};
+$('renpyOldReport').onclick=()=>{
+ if(!job?.renpy)return;
+ const report=['原文件 · 译文行号（变量、标签或换行与原文不同，仅供核对）',...job.oldWarnings];
+ save(job.name+'_旧译检查清单.txt','\uFEFF'+report.join('\r\n')+'\r\n');
+};
+$('renpyReport').onclick=()=>{
+ if(!job?.renpy)return;
+ const report=job.skipped.map(s=>s.path+' · 第 '+s.line+' 行　'+s.reason);
+ save(job.name+'_跳过清单.txt','\uFEFF'+report.join('\r\n')+'\r\n');
+};
 $('source').onchange=()=>readSource($('source').files[0]);
 const drop=$('dropArea');
 for(const e of ['dragover','drop'])window.addEventListener(e,event=>event.preventDefault());
@@ -175,6 +210,7 @@ drop.ondrop=e=>{
 function readSource(f){
  if(!f)return;
  $('source').value='';
+ if(/\.rpyc?$/i.test(f.name)){$('msg').textContent='请点击“选择 Ren’Py 翻译文件夹”，选取含 .rpy 的整个语言目录。';return}
  return setDocument({name:f.name,file:f,kv:/\.json$/i.test(f.name)});
 };
 for(const k of ['lines','chars','context','template'])$(k).oninput=()=>configure({delay:160});
@@ -208,14 +244,18 @@ function downloadUnity(partial=false){
  }catch(e){$('msg').textContent='译表导出失败。'+e.message}
 }
 $('unityTrial').onclick=()=>downloadUnity(true);
-$('download').onclick=()=>{if(result?.ok){if(job.kv)kvDownload($('jsonMode').value);else if(job.xunity)downloadUnity();else save(job.name.replace(/\.txt$/i,'')+(reviewed()?'_简中_校审.txt':'_简中.txt'),repack(job.d,result.merged))}};
+function downloadRenpy(){
+ try{save(job.name+(reviewed()?'_简中_校审.zip':'_简中.zip'),renpyExport(job,result.found),'application/zip')}
+ catch(e){$('msg').textContent='导出失败。'+e.message;$('msg').scrollIntoView({block:'center'})}
+}
+$('download').onclick=()=>{if(result?.ok){if(job.renpy)downloadRenpy();else if(job.kv)kvDownload($('jsonMode').value);else if(job.xunity)downloadUnity();else save(job.name.replace(/\.txt$/i,'')+(reviewed()?'_简中_校审.txt':'_简中.txt'),repack(job.d,result.merged))}};
 $('parallel').onclick=()=>{if(result?.ok){
  if(job.xunity){
   const lines=['原文件行号\t日文原文\t旧译\t本轮译文（含保留项）'];
   for(const [i,r] of job.records.entries())if(r.key)lines.push([i+1,r.key,r.base,xunityValue(job,r,result.found)].map(s=>String(s).replace(/\t/g,'\\t')).join('\t'));
   save('XUnity_新旧对照_'+job.id+'.txt','\uFEFF'+lines.join('\r\n')+'\r\n');return;
  }
- const pairs=job.kv||job.comic?job.records.map(r=>[r.pos||r.index+1,r.key,r.localOnly&&job.comic?r.base:result.found.get(r.n)??r.base]):job.rows.map(r=>[1+r.i/2,r.line,result.found.get(r.n)]);
+ const pairs=job.kv||job.comic||job.renpy?job.records.map(r=>[r.pos||r.index+1,r.key,r.localOnly&&job.comic?r.base:result.found.get(r.n)??r.base]):job.rows.map(r=>[1+r.i/2,r.line,result.found.get(r.n)]);
  save(job.name.replace(/\.(?:txt|json)$/i,'')+'_对照.txt','\uFEFF'+pairs.map(([n,k,v])=>'['+n+'] '+k+'\r\n'+v).join('\r\n\r\n')+'\r\n')
 }};
 function loadSeed(){

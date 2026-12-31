@@ -183,7 +183,7 @@ function renderIssues(){
   const line=document.createElement('label'),check=document.createElement('input'),label=document.createElement('span');
   line.className='issue';check.type='checkbox';check.checked=chosen.has(row.n);
   check.onchange=()=>{adjustments.set(row.n,check.checked);const top=$('issueRows').scrollTop;updateChoices();$('issueRows').scrollTop=top};
-  label.append(check,' 第 '+row.part+' 份 · '+(row.pos?'页框 '+row.pos+' · ':'')+row.tag+'\n'+reason.replace(row.tag+' ',''));
+  label.append(check,' 第 '+row.part+' 份 · '+(row.pos?rowPosition(row)+' · ':'')+row.tag+'\n'+reason.replace(row.tag+' ',''));
   line.append(label);
   for(const v of [row.line,result.found.get(row.n)||'未取得有效译文']){
    const t=document.createElement('span');t.textContent=v;line.append(t);

@@ -23,7 +23,7 @@ function encodeProjectBytes(bytes){
 function projectState(){
  if(!job)throw Error('请先选择原文。');
  const content=encodeProjectBytes(repack(job.d,job.d.text));
- return {name:job.name,content,id:job.id,kv:!!job.kv,comic:!!job.comic,xunity:!!job.xunity,aliases:!!job.aliases,scope:job.scope||'jp',prior:prior?[...prior]:null,
+ return {name:job.name,content,id:job.id,kv:!!job.kv,comic:!!job.comic,xunity:!!job.xunity,renpy:!!job.renpy,renpyRedo:!!job.renpyRedo,renpyLayout:job.d.layout,aliases:!!job.aliases,scope:job.scope||'jp',prior:prior?[...prior]:null,
   creditVersion:1,originalLayout:job.originalLayout,credits:[...job.credits],
   roles:[...roleMap],referenceCount,overrides:[...overrides],glossary:termState(),lines:job.maxLines,chars:job.maxChars,context:job.context,
   template:job.template,mode:$('jsonMode').value,trust:$('trust').checked,redo:$('redo').checked,onlyRef:$('onlyRef').checked};
