@@ -71,8 +71,9 @@ function updateChecks(sent){
  $('toInstruction').textContent=parallel?'查看各任务指令 →':nextBatch?'查看第 '+batchNumber+' 批指令 →':'查看任务指令';
  $('continueBox').hidden=!window.showDirectoryPicker||!result||!folder||manualRead||missing<=0||!!relay;
  $('parallelContinue').disabled=$('continueWorkers').disabled=$('continueBatchSize').disabled=reading||writing||reviewBusy;
- $('termWarning').hidden=!result||!termConflicts.length;
- $('termWarningText').textContent=conflictSources().size+' 个原词有多个译名，已留到校审前核对。可继续翻译或换号。';
+ $('termWarning').hidden=!result||(!termConflicts.length&&!pendingAliasCount);
+ $('termWarningText').textContent=(pendingAliasCount?'有 '+pendingAliasCount+' 个别名待核对，请在项目术语表中检查别名及译名。':conflictSources().size+' 个原词有多个译名，已留到校审前核对。')+'可继续翻译或换号。';
+ $('jumpConflicts').textContent=pendingAliasCount?'核对项目术语':'核对译名冲突';
  $('toInstruction').classList.toggle('main',!!nextBatch);
  $('pull').classList.toggle('main',!ok&&!done);
  $('exportArea').hidden=!ok;

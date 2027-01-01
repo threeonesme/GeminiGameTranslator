@@ -18,6 +18,7 @@
 !/docs/filter.png
 !/docs/glossary.png
 !/docs/term-coverage.png
+!/docs/alias-management.png
 !/docs/format-xunity.png
 !/docs/format-comic.png
 !/docs/format-txt.png
@@ -111,6 +112,7 @@
 !/src/reviewmatch.js
 !/src/reviewstats.js
 !/src/coverage.js
+!/src/aliasui.js
 !/src/reviews.css
 !/src/reviews.html
 !/src/roles.js
@@ -158,6 +160,7 @@
 !/tests/test_review.py
 !/tests/test_review_glossary.py
 !/tests/test_review_matching.py
+!/tests/test_auto_aliases.py
 !/tests/test_review_monitor.py
 !/tests/test_review_prompt.py
 !/tests/test_termsync.py

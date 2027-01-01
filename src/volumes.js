@@ -150,8 +150,9 @@ function joinVolumeTerms(preferred,older){
  const ignored=new Set([...(preferred?.ignored||[]),...(older?.ignored||[])]);
  for(const t of preferred?.terms||[])ignored.delete(termKey(t));
  const rows=[...(preferred?.terms||[]),...(preferred?.conflicts||[]),...(older?.terms||[]),...(older?.conflicts||[])];
- const merged=combineGlossary([],rows.filter(t=>!ignored.has(termKey(t))));
- return {terms:merged.terms,conflicts:merged.conflicts,ignored:[...ignored]};
+ const confirmed=new Set([...savedAliasChoices(preferred),...savedAliasChoices(older)]);
+ const merged=combineGlossary([],rows.filter(t=>!ignoredTerm(t,ignored,confirmed)));
+ return {terms:merged.terms,conflicts:merged.conflicts,ignored:[...ignored],confirmedAliases:[...confirmed].filter(k=>!ignored.has(k))};
 }
 async function trackVolumeTask(record){
  const s=volumeSession;

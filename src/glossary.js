@@ -1,6 +1,16 @@
 // A glossary is a UTF-8, single-line TSV. Keep Japanese spelling intact, even
 // where width or case variants might be intentional names in the same game.
 const glossaryHeader='原文\t译名\t备注';
+// Aliases use the same three columns as old manual entries. Keep the owner
+// in the key, even when two characters share both a nickname and its translation.
+function aliasOwner(t){
+ const m=/^别名\s*·\s*(.*)$/u.exec((t.note||'').trim());
+ return m?m[1].trim():null;
+}
+function glossaryKey(t){
+ const owner=aliasOwner(t);
+ return t.source+'\t'+t.target+(owner===null?'':'\t'+owner);
+}
 function combineGlossary(existing=[],addition=[]){
  const bySource=new Map(),conflicts=[],seenPairs=new Set(),errors=[];
  let index=0;
@@ -18,7 +28,7 @@ function combineGlossary(existing=[],addition=[]){
   if(source.length>128||target.length>128||note.length>256){
    errors.push('第 '+index+' 行过长，原文和译名各限 128 字符，备注限 256 字符。');continue;
   }
-  const pair=source+'\t'+target;
+  const pair=glossaryKey({source,target,note});
   if(seenPairs.has(pair))continue;
   seenPairs.add(pair);
   const current=bySource.get(source);

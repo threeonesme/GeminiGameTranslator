@@ -322,6 +322,14 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <button id="termDownload">导出术语表</button><button id="termExtract">从初译提取候选</button>
 <button id="undoTermRevision" hidden>撤销本次校订</button>
 </div>
+<details id="aliasManager"><summary>别名管理　<span id="aliasCount"></span></summary>
+<div class="aliasBody">
+<div class="flex"><small>初译时由 Gemini 记录昵称和简称。读取译文后自动合并，待核对的称呼暂不共享。</small><button id="aliasPrompt">复制旧任务补充指令</button></div>
+<small id="aliasMessage" role="status"></small><textarea id="aliasText" aria-label="旧任务补充指令" hidden readonly rows="4"></textarea>
+<div id="aliasTools" class="actions"><select id="aliasFilter" aria-label="筛选别名"><option value="all">全部关系</option><option value="pending">待核对</option><option value="approved">已收录</option></select><input id="aliasQuery" type="search" placeholder="搜索别名、本名或中文译名" aria-label="搜索别名和本名"></div>
+<div id="aliasRows"></div>
+<div id="aliasNav" class="actions"><button id="aliasPrev">上一页</button><span id="aliasPage" class="muted"></span><button id="aliasNext">下一页</button></div>
+</div></details>
 <div class="actions" id="termInputs"><input id="termSource" aria-label="术语原文" placeholder="原文术语"><input id="termTarget" aria-label="术语译名" placeholder="统一译名"><input id="termNote" aria-label="术语备注" placeholder="类别或备注（可选）"><button id="termAdd">添加或更新</button></div>
 <div id="aliasEditor" hidden><strong id="aliasName"></strong>
 <div class="actions"><input id="aliasSource" aria-label="别名原文" placeholder="别名原文，如 ミオ" maxlength="128"><input id="aliasTarget" aria-label="别名对应译名" placeholder="对应译名，如 小澪" maxlength="128"><button id="aliasSave" class="main">保存别名</button><button id="aliasCancel">取消</button></div>

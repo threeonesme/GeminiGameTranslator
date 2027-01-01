@@ -20,7 +20,8 @@ $('aliasSave').onclick=()=>{
  const source=$('aliasSource').value.trim(),target=$('aliasTarget').value.trim();
  const entry={source,target,note:'别名 · '+t.source};
  let reason='';
- if(!agreedTerms().some(v=>termKey(v)===termKey(t)))reason='请先核对当前原词和译名，再添加别名。';
+ if(aliasOwner(t)!==null)reason='请在本名词条上添加别名。';
+ else if(!agreedTerms().some(v=>termKey(v)===termKey(t)))reason='请先核对当前原词和译名，再添加别名。';
  else if(!source||!target)reason='请填写别名原文和对应译名。';
  else if(glossaryTerms.some(v=>v.source===source)||conflictSources().has(source))reason='该原文已有词条，请在术语表中核对。现有词条未改动。';
  else if(cleanProjectTerms(job,[entry,t]).length<2)reason='受保护的内容不能用作别名。';

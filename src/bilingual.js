@@ -6,6 +6,8 @@ const reviewCommand='先读本目录 TASK.txt，按指定模式和范围逐份�
 $('reviewCommand').value=reviewCommand;
 $('attachReview').hidden=$('createReview').hidden=$('reviewParallelActions').hidden=!window.showDirectoryPicker;
 $('reviewResolveTerms').onclick=()=>{
+ const {marked,pending}=aliasReport();
+ if(pending.size&&!termConflicts.some(t=>!marked.has(t.source)))return focusAliases();
  $('termsPanel').open=true;$('termQuery').value='';$('termTab').value='conflicts';
  $('termTab').dispatchEvent(new Event('change'));$('termRows').scrollTop=0;
  $('termTab').focus({preventScroll:true});$('termsPanel').scrollIntoView({block:'start'});
@@ -48,7 +50,9 @@ function syncReview(){
  const mode=$('reviewMode').value;
  const gaps=ready?job.rows.length-reviewDraft.found.size:0;
  const canCreate=ready&&(!gaps||$('reviewGaps').checked);
- const agreed=ready?agreedTerms():[];
+ const aliases=ready?aliasReport():null;
+ const agreed=ready?agreedTerms(glossaryTerms,[],aliases):[];
+ if(aliases)pendingAliasCount=aliases.pending.size;
  $('coverageScope').hidden=!volumeSession;
  $('coverageAll').disabled=busy;
  $('termsPanel').inert=!!reviewBusy;
@@ -57,8 +61,10 @@ function syncReview(){
  $('coverageNote').textContent=usableTerms?'用初译检查译名，结果仅供核对。':'读取初译并采用术语后可检查。';
  $('termRead').disabled=!folder||busy;
  $('termExtract').disabled=!ready||busy;
- $('reviewConflict').hidden=!ready||!termConflicts.length;
- $('reviewConflictText').textContent='有 '+conflictSources().size+' 个原词存在多个译名。请在生成校审前核对，暂未决定的词会从统一术语中排除。';
+ const regular=aliases?[...conflictSources()].filter(s=>!aliases.marked.has(s)).length:0;
+ $('reviewConflict').hidden=!ready||(!regular&&!pendingAliasCount);
+ $('reviewConflictText').textContent=[regular&&regular+' 个原词有译名冲突',pendingAliasCount&&pendingAliasCount+' 个别名待核对'].filter(Boolean).join('，')+'。未确认的词条会留在项目内，不带入本轮校审。';
+ $('reviewResolveTerms').textContent=regular?'核对译名冲突':'核对别名';
  $('reviewResolveTerms').disabled=busy;
  $('modeHint').textContent=reviewModes[mode]+(mode==='quick'?' 只送审规则提醒、遗漏及可能未采用统一译名的行。':' 覆盖本次送译的每一行。');
  $('gapLabel').hidden=!gaps;

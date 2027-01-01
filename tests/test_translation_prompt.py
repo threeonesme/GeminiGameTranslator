@@ -35,6 +35,14 @@ def main():
                 const parts=files.filter(f=>f.name.startsWith('input/part_'));
                 const task=files.find(f=>f.name==='TASK.txt').data;
                 const first=ids?row:job.rows[0];
+                const writable=!ids||parallel;
+                const example='星野ミオ\t星野澪\t人名\r\nミオ\t小澪\t别名 · 星野ミオ';
+                if(task.includes(example)!==writable||task.includes(aliasGuide)!==writable)return false;
+                if(parts.some(f=>f.data.includes('星野ミオ')||f.data.includes('角色别名')!==writable))return false;
+                if(parallel){
+                  const info={kind:ids?'retry':'translation',groups:splitParallelFiles(parts,2)};
+                  if(parallelTaskTexts(task,info,parts).some(t=>!t.includes(example)||!t.includes(aliasGuide)))return false;
+                }
                 return parts.length>0 && task.includes(first.local+'.'+first.tag)
                   && parts.every(f=>f.data.startsWith(prompt+'\r\n') &&
                          f.data.split('\r\n<textarea>\r\n').length===2)
@@ -44,6 +52,20 @@ def main():
 
         load('dialogue.txt', 'あのね……\n本当？')
         verify(default)
+        # New commands reach older folders without rewriting a TASK.txt.
+        assert page.evaluate("""()=>{
+          const name='任务01',files=['part_0001.txt'];
+          const lane={name,files,samples:[],terms:[]};
+          const info={kind:'translation',id:job.id};
+          const text=handoffPrompt({info},lane);
+          const locked=handoffPrompt({info},{...lane,noGlossary:true});
+          const readOnly=handoffPrompt({info},{...lane,readOnlyGlossary:true});
+          const relay=relayInstruction({id:'0123456789abcdef',jobId:job.id},{name},1);
+          return commands.includes(aliasGuide)&&commands.includes('未要求维护时不写术语表')
+             &&text.includes(aliasGuide)&&!locked.includes(aliasGuide)&&locked.includes('不写入')
+             &&!readOnly.includes(aliasGuide)&&readOnly.includes('只读')
+             &&[text,relay].every(t=>t.includes('别名 · 本名原文')&&t.includes('同姓'));
+        }""")
         page.evaluate("""async()=>{
           window.oldState={...projectState(),template:'保存的旧项目提示词'};
           await setDocument(stateDoc(window.oldState));

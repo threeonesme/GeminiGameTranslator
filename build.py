@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PAGE = ROOT / "Gemini_游戏翻译工作台.html"
 ENGINE = ("zipjob", "txsplit", "txfilter", "decide", "roles", "txkv", "comic", "xunity", "renpy", "renpyjob", "credits", "protection", "glossary", "reviewmatch", "reviewstats", "reviewcore", "volsplit", "worker")
-UI = ("txaudit", "projects", "progress", "parallel", "workspace", "resume", "terms", "termsync", "bilingual", "creditui", "flow", "monitor", "relaypacket", "relayterms", "relay", "relayui", "handoff", "handoffui", "parallelui", "volumes", "coverage", "txui")
+UI = ("txaudit", "projects", "progress", "parallel", "workspace", "resume", "terms", "termsync", "bilingual", "creditui", "flow", "monitor", "relaypacket", "relayterms", "relay", "relayui", "handoff", "handoffui", "parallelui", "volumes", "coverage", "aliasui", "txui")
 
 def render():
     shell = (SRC / "txshell.html").read_text(encoding="utf-8")

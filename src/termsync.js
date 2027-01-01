@@ -69,7 +69,7 @@ async function readRoundTerms(run,check=false,{passive=false,preview=false,defer
   if(parsed.errors.length)throw Error(label+' 的 glossary.tsv 格式异常。'+parsed.errors[0]);
   for(const rows of [parsed.terms,parsed.conflicts])for(const term of rows){
    const key=termKey(term);
-   if(!ignoredTerms.has(key)&&!incoming.has(key))incoming.set(key,term);
+   if(!ignoredTerm(term)&&!incoming.has(key))incoming.set(key,term);
   }
   if(preview)originals.push({file:file.source,label});
   else if(group)targets.push({...file,dir,name:group.name,index:i});
@@ -85,6 +85,7 @@ async function readRoundTerms(run,check=false,{passive=false,preview=false,defer
   if(preview)return {snapshot,merged,originals,hashes};
   for(const c of [...termConflicts,...merged.conflicts])pending.add(c.source);
   if(!deferConflicts&&pending.size)throw Error('术语仍有冲突，请刷新进度并在术语表中确认译名。');
+  for(const source of aliasReport(merged.terms,[...termConflicts,...merged.conflicts]).pending)pending.add(source);
   if(merged.terms.length!==glossaryTerms.length)throw Error('出现尚未合并的术语，请刷新进度，确认后再同步。');
  }
  return {snapshot,checkCurrent,targets,hashes,fingerprint,pending};
@@ -108,7 +109,7 @@ async function viewRoundTerms(run,active){
    if(parsed.errors.length)throw Error(parsed.errors[0]);
   }catch(e){throw Error(g.name+' 的术语表暂时无法合并。'+e.message)}
   for(const entries of [parsed.terms,parsed.conflicts])for(const term of entries){
-   if(!ignoredTerms.has(termKey(term)))fresh.push(term);
+   if(!ignoredTerm(term))fresh.push(term);
   }
  }
  const merged=combineGlossary(glossaryTerms,fresh);
@@ -157,7 +158,7 @@ function localConflictRows(target,pending){
   const [source,targetText,note='']=cols;
   if(header||!pending.has(source))continue;
   const row={source,target:targetText,note};
-  if(!ignoredTerms.has(termKey(row)))local.push(row);
+  if(!ignoredTerm(row))local.push(row);
  }
  return cleanProjectTerms(job,local).map(t=>[t.source,t.target,t.note].join('\t')+'\r\n').join('');
 }
@@ -172,7 +173,7 @@ async function writeRoundGlossaries(run,{expectedSnapshot,deferConflicts=false,a
  const targets=lane===null?allTargets:allTargets.filter(t=>t.name===lane);
  if(lane!==null&&targets.length!==1)throw Error('子任务术语表与清单不符，请重新打开项目。');
  if(expectedSnapshot!==undefined&&expectedSnapshot!==snapshot)throw Error('刷新后术语表已变化，请重新刷新进度后再同步。');
- const approved=cleanProjectTerms(job,glossaryTerms).filter(t=>!pending.has(t.source)&&!ignoredTerms.has(termKey(t)));
+ const approved=cleanProjectTerms(job,agreedTerms()).filter(t=>!pending.has(t.source));
  const common=formatGlossary(approved);
  const commonBytes=enc.encode(common),commonHash=await roundTermHash(commonBytes);
  const changed=[];
