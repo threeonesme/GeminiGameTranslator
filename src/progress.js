@@ -67,10 +67,10 @@ function startSplit(doc,args,options,delay){
       }
       break;
      case 'done':finish({...m.meta,d:doc.d,records,rows,parts,blocks});break;
-     case 'error':finish(null,Error(m.message));break;
+     case 'error':finish(null,Object.assign(Error(m.message),{needsVolumes:m.needsVolumes}));break;
     }
    };
-   worker.postMessage({file:doc.d?null:file,kv:doc.kv,args,options});
+   worker.postMessage({file:doc.d?null:file,kv:doc.kv,probe:!!(doc.kv&&doc.file&&!doc.volume),args,options});
    console.info('[游戏翻译工作台] 已启动本机后台切分。');
    }catch{finish(null,Error('浏览器未能启动本机后台线程。请用新版 Chrome 或 Edge 打开工作台。'))}
   }

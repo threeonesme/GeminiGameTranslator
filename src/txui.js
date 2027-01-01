@@ -2,6 +2,7 @@ let job,result,part=0,current,folder=null,cycle=0,prior=null,writing=false;
 // Keep this tab's prompt for new sources separate from restored project settings.
 let newSourcePrompt=originalPrompt;
 function setDocument(doc){
+ volumeSession=doc.volume||null;
  resetFlow();
  const presetTerms=!current&&!doc.seed&&!doc.state?termState():null;
  if(current&&!current.state&&!current.seed)newSourcePrompt=$('template').value.trim()||originalPrompt;
@@ -93,7 +94,7 @@ function refresh(message='',keepLayout=false){
  describeQC();
 
  $('preview').hidden=$('rows').hidden=document.querySelector('.row.head').hidden=!job?.rows.length;
- $('download').textContent=job?job.renpy?'下载 Ren’Py 翻译 ZIP':job.kv?'下载合并后的 JSON':job.xunity?'下载重译后的 XUnity 译表':job.comic?'下载回填后的漫画 TXT':'下载合并后的中文 TXT':'下载合并文件';
+ $('download').textContent=job?job.renpy?'下载 Ren’Py 翻译 ZIP':job.kv?(volumeSession?'仅下载当前卷 JSON':'下载合并后的 JSON'):job.xunity?'下载重译后的 XUnity 译表':job.comic?'下载回填后的漫画 TXT':'下载合并后的中文 TXT':'下载合并文件';
  $('copyMsg').textContent='';
  const sent=sentCount(job),done=receivedCount(job,result);
  $('state').textContent=!job?'请检查输入':(result?.ok?'已对齐':result?'已读入':'等待译文')+'　'+done.toLocaleString()+' / '+sent.toLocaleString()+' 行';
@@ -124,7 +125,8 @@ async function configure({newSource=false,delay=0}={}){
 
  $('state').textContent='正在切分原文';
  try{
-  if(current.file&&(current.file.size>projectLimits.source||!/\.(?:json|txt)$/i.test(current.name)))throw Error('请选 64 MiB 以内的 TXT 或 MTool JSON。');
+  if(current.kv&&!current.volume&&current.file&&current.file.size>volumeLimits.trigger)return await beginVolumes(current,ticket);
+  if(current.file&&(current.file.size>projectLimits.source||!/\.(?:json|txt)$/i.test(current.name)))throw Error('请选择 64 MiB 以内的 TXT，或 512 MiB 以内的单层 JSON。');
   for(const k of ['lines','chars','context'])if(!$(k).checkValidity()||!$(k).value)throw Error('请检查每份行数、字符数和前文行数。');
   if(!$('template').value.trim())throw Error('提示词不能为空。');
   const args=[current.d,current.name,+$('lines').value,+$('chars').value,+$('context').value,$('template').value.trim()];
@@ -134,6 +136,7 @@ async function configure({newSource=false,delay=0}={}){
   const planned=await startSplit(current,args,options,delay);
   if(ticket!==cycle||!planned)return false;
   job=planned;
+  if(current.volume)$('jsonMode').value='all';
   if(job.aliasRows&&newSource&&!current.state&&!current.seed)$('jsonMode').value='all';
   if(preset&&current.seed&&preset.id)$('seedText').textContent=job.id===preset.id?'已载入 '+preset.id+' 的原文和筛选方案。翻译完成后可直接读取 output。':'筛选范围已改变。如需合并原任务，请先点“重新载入本次原文”。';
   if(!sentCount(job))result=merge(job,[]);
@@ -145,6 +148,7 @@ async function configure({newSource=false,delay=0}={}){
   return true;
  }catch(e){
   if(ticket!==cycle)return false;
+  if(e.needsVolumes&&current.kv&&current.file&&!current.volume)return beginVolumes(current,ticket);
   job=null;result=null;
   $('stats').textContent='';
   refresh(e.message);
@@ -208,6 +212,7 @@ drop.ondrop=e=>{
  readSource(files[0]);
 };
 function readSource(f){
+ if(volumeBusy)return;
  if(!f)return;
  $('source').value='';
  if(/\.rpyc?$/i.test(f.name)){$('msg').textContent='请点击“选择 Ren’Py 翻译文件夹”，选取含 .rpy 的整个语言目录。';return}

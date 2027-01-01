@@ -124,7 +124,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <button id="renpyPick"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11z"/></svg>选择 Ren’Py 翻译文件夹</button>
 <input type="file" webkitdirectory multiple hidden id="renpyFolder">
 </div>
-<small>单层 JSON、XUnity 译表、普通或漫画 TXT、Ren’Py 翻译目录 <span>·</span> 最大 64 MiB <span>·</span> 最多 50 万条待译</small>
+<small>单层 JSON 最高 512 MiB，超大文件自动分卷 <span>·</span> XUnity、普通或漫画 TXT、Ren’Py 目录最高 64 MiB</small>
 <input type="file" accept=".txt,.json,text/plain,application/json" hidden id="source">
 </div>
 <details id="firstHint"><summary>不确定该选哪个文件？</summary>
@@ -140,10 +140,20 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <button id="openProject">打开项目文件夹</button></div>
 <div class="recentRow" id="recentRow" hidden><label for="recentList">最近项目</label><select id="recentList" hidden></select><button id="openRecent" hidden>继续项目</button></div>
 <small id="browserTip" hidden>使用 Chrome 或 Edge 打开此页可直接读写项目文件夹。当前可下载 ZIP，翻译后手动导入 TXT。</small>
+<div class="recentRow" id="volumeRecent" hidden><label for="volumeList">最近大文件</label><select id="volumeList"></select><button id="volumeResume">继续大文件</button></div>
 </section>
 </div>
 <p id="workspaceNote" class="muted" role="status"></p>
 <div id="seedBar" class="flex" hidden><span id="seedText"></span><button id="resetSeed">重新载入本次原文</button><button data-go="Check">导入已有译文</button></div>
+<section class="card" id="volumePanel" hidden>
+<div class="flex"><h3 id="volumeTitle">大文件分卷</h3><span id="volumeSummary" class="muted"></span></div>
+<progress id="volumeProgress" aria-label="全书保存进度" max="1" value="0"></progress>
+<div class="flex"><label>当前卷 <select id="volumeSelect"></select></label>
+<button id="volumeSave">保存本卷</button><button id="volumeNext">下一未完成卷 →</button>
+<button id="volumeExport" class="main">导出完整 JSON</button></div>
+<p id="volumeNote" role="status"></p>
+<small>每卷可并行、续翻和校审。核对后保存，全部保存后在此合并。进度仅存于当前浏览器，请保留原文和任务目录。</small>
+</section>
 <div class="fileLine flex" id="fileLine" hidden><strong id="stats"></strong><span id="projectStatus"></span></div>
 <div id="msg" role="status"></div>
 <section class="card" id="sourcePanel" hidden>
@@ -347,7 +357,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <p><b>术语表</b>　每个任务从同一份已采用的术语开始，之后各记新词。读取项目译文时统一去重，译名冲突可逐条选择。建议先统一译名，再创建全面校审。并行校审也按子文件夹分配，读回后统一处理建议。</p>
 <p><b>ZIP 和备份</b>　浏览器不支持文件夹时，下载并解压 ZIP，翻译后手动导入 TXT。原文和设置请另外备份，不要把备份交给 Gemini。</p>
 <p><b>大文件</b>　每批数量指每个对话处理的分片数，默认 100 份。修改只影响接下来复制的指令，已经发出的指令不变。每批选相同的文件夹，完成后换下一批并重新复制指令。</p>
-<details><summary>支持的格式和限制</summary><p class="muted">Ren’Py 仅支持单一语言翻译目录内的 UTF-8 .rpy，最多 10,000 个脚本，合计不超过 64 MiB。只处理带原文注释的标准对白及 old/new，复杂语句保留原样。其他文件支持 UTF-8（可带 BOM）与带 BOM 的 UTF-16 LE / BE。AiNiee 范围采用 UTF-8、四格缩进及 Windows 换行，其他模式按原编码输出。TXT 保留换行、缩进、行尾空白及空行。MTool 完整 JSON 保留原键、顺序和外层排版。两种格式均保护常见占位符、标签、转义码及可识别的外层引号。不处理压缩包、游戏工程或字幕时间轴。残留假名、标点单独成行、数字变化等会提示复核。关闭前请下载译文，重新打开后需使用同一份原文和相同的筛选设置。</p></details>
+<details><summary>支持的格式和限制</summary><p class="muted">单层 JSON 支持 512 MiB、最多 200 万条待译，超过 64 MiB 或 50 万原键自动分卷。按完整键值对切分，每卷独立筛选和保留前文。单条过长时需先整理原文。其他原文和旧译文件上限 64 MiB。Ren’Py 仅支持单一语言翻译目录内的 UTF-8 .rpy，最多 10,000 个脚本，合计不超过 64 MiB。只处理带原文注释的标准对白及 old/new，复杂语句保留原样。其他文件支持 UTF-8（可带 BOM）与带 BOM 的 UTF-16 LE / BE。AiNiee 范围采用 UTF-8、四格缩进及 Windows 换行，其他模式按原编码输出。TXT 保留换行、缩进、行尾空白及空行。MTool 完整 JSON 保留原键、顺序和外层排版。两种格式均保护常见占位符、标签、转义码及可识别的外层引号。不处理压缩包、游戏工程或字幕时间轴。残留假名、标点单独成行、数字变化等会提示复核。关闭前请下载译文，重新打开后需使用同一份原文和相同的筛选设置。</p></details>
 </dialog>
 <script id="seed" type="application/json">@@SEED@@</script>
 <script id="promptdata" type="text/plain">@@PROMPT@@</script>

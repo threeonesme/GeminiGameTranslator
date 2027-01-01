@@ -28,15 +28,42 @@ async function listProjects(){
   $('recentRow').hidden=$('recentList').hidden=$('openRecent').hidden=!names.length;
  }catch{$('workspaceNote').textContent='浏览器无法保存项目记录。请另存备份合并页，保管好原文和任务文件夹。'}
 }
+// Prevent an older tab from replacing new review choices or retry links.
+// For a volume-backed directory compare the task revision in the same IDB
+// transaction as the write. Queue updates from this particular open task.
+const volumeTaskWrites=new WeakMap();
+function writeVolumeTask(active,data){
+ const pending=volumeTaskWrites.get(active)||Promise.resolve();
+ const next=pending.catch(()=>{}).then(async()=>{
+  const db=await openLibrary();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('tasks','readwrite'),store=tx.objectStore('tasks');
+   const read=store.get(active.name);
+   const revision=active.taskRevision||0;
+   let stale=false;
+   read.onsuccess=()=>{
+    if((read.result?.taskRevision||0)!==revision){stale=true;tx.abort();return}
+    try{store.put({...data,taskRevision:revision+1})}catch{tx.abort()}
+   };
+   tx.oncomplete=()=>{active.taskRevision=revision+1;resolve()};
+   tx.onabort=()=>reject(stale?Error('另一页面已更新任务，请重新打开大文件。'):tx.error);
+  });
+ });
+ volumeTaskWrites.set(active,next);
+ return next;
+}
 async function remember(){
  const active=linked;
  if(!active)return;
  try{
   // Only directory-backed patches can be reopened. Manual imports are transient.
-  await library('put',{...active,links:links.filter(l=>l.dir)});
+  const data={...active,links:links.filter(l=>l.dir)};
+  if(active.volumeRef)await writeVolumeTask(active,data);
+  else await library('put',data);
   if(linked===active)await listProjects();
- }catch{
+ }catch(e){
   if(linked===active){
+   if(active.volumeRef)$('volumeNote').textContent=e?.message||'任务记录保存失败。请保留原文和任务目录。';
    $('workspaceNote').textContent='项目已关联，但浏览器未能保存记录。关闭前请备份合并页，下次手动关联目录。';
 
   }
@@ -177,14 +204,14 @@ async function checkManifest(dir,plan){
  };
  if(start<0||(!matches(false)&&!matches(true)))throw Error('清单的编号或分片与当前方案不符，未关联。请选原任务的文件夹和备份。');
 }
-async function connectProject(record){
+async function connectProject(record,volume=null){
  const {dir,state}=record;
  const expected=cycle;
  await accessDir(dir);
  const parallel=await readParallelInfo(dir,'translation');
  const output=parallel?dir:await dir.getDirectoryHandle('output');
  if(cycle!==expected)return;
- if(!await setDocument(stateDoc(state)))return;
+ if(!await setDocument({...stateDoc(state),volume}))return;
  const plan=job;
  if(plan.id!==state.id)throw Error('恢复后的编号与原项目不同，已停止关联。请检查原项目备份。');
  await checkManifest(dir,plan);
@@ -218,13 +245,21 @@ async function openSaved(pick){
    const state=legacy?await legacyPlan(root):identical?saved.state:job?projectState():null;
    if(!state)throw Error('没有这份原文记录。请先载入对应的备份合并页，或用相同原文和设置重新切分后再打开项目。旧版请选择含本地合并页的外层目录。');
    record={...(identical?saved:{}),name:root.name,root,dir,legacy,state};
+   if(!identical&&!legacy&&volumeSession&&job?.kv){
+    record.volumeRef={id:volumeSession.book.id,index:volumeSession.index};
+   }
   }else{
    record=await library('get',$('recentList').value);
    if(!record)throw Error('本机未找到项目记录，请手动打开项目文件夹。');
   }
   if(cycle!==expected)return;
   $('workspaceNote').textContent='正在恢复项目设置和译文…';
-  await connectProject(record);
+  if(record.volumeRef&&await volumeGet('books',record.volumeRef.id)){
+   await runVolume(async()=>{
+    await openVolume(record.volumeRef.id,record.volumeRef.index,record);
+    if(linked===record&&volumeSession)await trackVolumeTask(record);
+   });
+  }else await connectProject(record);
  }catch(e){
   if(e.name!=='AbortError')$('workspaceNote').textContent=e.name==='NotFoundError'?'未找到完整项目。请选择含 TASK.txt 的目录，旧版请选择含本地合并页的外层目录。':e.message;
  }finally{$('openProject').disabled=$('openRecent').disabled=false}

@@ -99,6 +99,7 @@ function updateChecks(sent){
 function syncFlow(){
  const sent=sentCount(job),hasTask=linkedRun()||zipTask||!!current?.seed,locked=planLocked();
  const busy=reading||writing||reviewBusy;
+ syncVolumes(busy);
  const available=[true,!!sent&&hasTask,!!job,reviewReady()];
  if(!available[steps.indexOf(stage)])stage=job?'Check':'Source';
  $('startPanel').hidden=!!current&&!switching;

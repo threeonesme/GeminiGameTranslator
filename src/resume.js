@@ -84,6 +84,7 @@ async function createRun(retry,parallelMode=false){
   }else{
    detachProject(true);
    linked={name,dir,parent,state,parallel,serialLimit:amount};
+   if(volumeSession)linked.volumeRef={id:volumeSession.book.id,index:volumeSession.index};
    folder=parallel?dir:output;
    result=null;
    $('paste').value='';
@@ -94,6 +95,9 @@ async function createRun(retry,parallelMode=false){
 
   showTask();
   await remember();
+  if(!retry&&linked?.volumeRef){
+   try{await trackVolumeTask(linked)}catch(e){$('volumeNote').textContent='任务已创建，但总项目未能关联。'+volumeProblem(e)}
+  }
  }catch(e){
   if(plan===job&&e.name!=='AbortError')message.textContent='写入未完成。'+e.message+' 请确认保存位置和目录权限。';
  }finally{

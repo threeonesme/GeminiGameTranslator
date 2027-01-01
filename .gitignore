@@ -21,6 +21,7 @@
 !/docs/format-comic.png
 !/docs/format-txt.png
 !/docs/home.png
+!/docs/volumes.png
 !/docs/manual.png
 !/docs/parallel-board.png
 !/docs/parallel-repair.png
@@ -117,6 +118,8 @@
 !/src/txshell.html
 !/src/txsplit.js
 !/src/txui.js
+!/src/volsplit.js
+!/src/volumes.js
 !/src/worker.js
 !/src/workspace.js
 !/src/renpy.js
@@ -155,6 +158,7 @@
 !/tests/test_translation_prompt.py
 !/tests/test_renpy.py
 !/tests/test_xunity.py
+!/tests/test_volumes.py
 !/tests/ui_steps.py
 
 !/tools/

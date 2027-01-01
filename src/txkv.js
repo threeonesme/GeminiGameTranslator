@@ -9,13 +9,21 @@ function readKV(d){
  try{value=JSON.parse(t)}catch{throw Error('JSON 语法有误。请使用原始的 MTool 导出文件。')}
  if(!value||Array.isArray(value)||typeof value!=='object'||Object.values(value).some(v=>typeof v!=='string'))
   throw Error('仅支持 MTool 单层 JSON，每一项都应为“原文字符串 → 译文字符串”。不能导入数组、嵌套对象或非字符串值。');
- const token=/"(?:[^"\\]|\\.)*"/y,records=[],keys=new Set();
+ const records=[],keys=new Set();
  let pos=t.indexOf('{')+1;
  const skip=()=>{while(pos<t.length&&/\s/.test(t[pos]))pos++};
  const str=()=>{
-  skip();token.lastIndex=pos;
-  const a=token.exec(t);if(!a)throw Error('读取字符串失败，请检查 JSON 格式。');
-  pos=token.lastIndex;return JSON.parse(a[0]);
+  skip();
+  const start=pos++;
+  if(t[start]!=='"')throw Error('读取字符串失败，请检查 JSON 格式。');
+  // JSON.parse validated the syntax already. Avoid regexp backtracking
+  // on multi-megabyte values or strings with many escaped quotes.
+  while(pos<t.length){
+   const ch=t[pos++];
+   if(ch==='\\')pos++;
+   else if(ch==='"')return JSON.parse(t.slice(start,pos));
+  }
+  throw Error('读取字符串失败，请检查 JSON 格式。');
  };
  skip();
  while(t[pos]!=='}'){

@@ -267,3 +267,13 @@ details.fold[open],#creditPane[open],#reviewBox[open],#tools>details[open]{paddi
  #folder,#pick,#copy,#download,#parallel{width:100%}
  #seedBar{font-size:13px}
 }
+#volumePanel{margin:16px 0;padding:20px 26px;border:1px solid #a8d6cb;background:linear-gradient(110deg,#f2faf7,#fff)}
+#volumePanel h3{font-size:18px;overflow-wrap:anywhere;margin:0 auto 0 0}
+#volumeSummary{font-size:14px}
+#volumeProgress{display:block;width:100%;height:8px;accent-color:#126c5e;margin:14px 0 16px}
+#volumePanel label{margin-right:auto;font-weight:600}
+#volumePanel select{max-width:100%;margin-left:6px;background:#fff}
+#volumeNote{font-size:15px;color:#126758;margin:12px 0 3px}
+#volumeRecent{margin:10px 0 16px}
+#volumeRecent select{min-width:0;max-width:100%}
+@media(max-width:680px){#volumePanel{padding:16px}#volumePanel label,#volumePanel button{width:100%}#volumePanel select{margin-left:0}}
