@@ -180,6 +180,8 @@ async function openVolume(id,number,exactRecord=null){
    await connectProject(record,s);
    if(volumeSession===s&&job?.id===record.state.id&&linked===record){
     loadTerms(joinVolumeTerms(book.terms,termState()));
+    // Other volumes may have added the first usable terms or new conflicts.
+    syncReview();
     if(draft&&result?.ok&&sameVolumeSettings(draft.state,record.state)&&sameAnswers(draft.result,result))s.savedResult=result;
     if(!slot.saved&&result?.ok)$('volumeNote').textContent='本卷已通过检查，可以直接保存或先做双语校审。';
     syncVolumes();return true;
@@ -252,7 +254,7 @@ async function saveVolume(){
   b.terms=joinVolumeTerms(notes,b.terms);
  },['outputs','drafts']);
  s.savedResult=answer;
- loadTerms(s.book.terms);
+ loadTerms(s.book.terms);syncReview();
  const remaining=s.book.slots.filter(v=>!v.saved).length;
  $('volumeNote').textContent='第 '+index+' 卷已保存。'+(remaining?'还剩 '+remaining+' 卷，可切换到下一卷。':'全部保存完毕，可以导出完整 JSON。');
 }

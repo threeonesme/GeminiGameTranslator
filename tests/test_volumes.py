@@ -128,6 +128,12 @@ def run_round_trip(page):
 
     # After a fresh import, keep export locked until the revision is saved.
     select(page, 1, keys[:5])
+    # Cross-volume checks must not switch projects, save a revision or change the export.
+    page.evaluate("setTerm({source:'おはよう',target:'早安',note:''})")
+    page.evaluate("async()=>{ $('coverageAll').checked=true;await scanCoverage() }")
+    assert page.evaluate("coverageData?.find(t=>t.source==='おはよう')?.ok===6"), page.inner_text('#reviewMsg')
+    assert page.evaluate("volumeSession.index===1 && !volumeChanged() && !reviewPlan")
+    assert export_book(page) == document(done=True).encode()
     revised = first['buffer'].replace('早安'.encode(), '早上好'.encode())
     load_translations(page, [{**first, 'buffer': revised}])
     expect(page.locator('#volumeExport')).to_be_disabled()
@@ -174,9 +180,14 @@ def run_linked(page):
         expect(page.locator('#volumeSelect')).to_be_enabled()
         assert page.evaluate('!linked && !folder && !result')
         load_translations(page, [answer(page)])
+        page.evaluate("setTerm({source:'おはよう',target:'早安'})")
         save(page, 2)
         select(page, 3, list(DATA)[10:])
         save(page, 3)
+        assert export_book(page) == document(done=True).encode(encoding)
+        select(page, 1, list(DATA)[:5])
+        expect(page.locator('#coverageScan')).to_be_enabled()
+        expect(page.locator('#reviewHint')).to_contain_text('将使用 1 条术语')
         assert export_book(page) == document(done=True).encode(encoding)
         print(f'PASS {encoding} directory handles, recent task, next volume and byte-exact output')
 

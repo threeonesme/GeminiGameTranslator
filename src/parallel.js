@@ -85,7 +85,7 @@ function parallelTaskTexts(task,info,inputs){
    }
   }
   header.splice(1,0,group.name+' · 只处理本目录清单中的 '+subset.length+' 份文件。若本轮指令指定范围，仅处理该范围内的清单，保存后停止，等待下一轮。编号可能从中间开始或跳号，不补造其他分片，不访问上级或相邻目录。'+
-   (review?'按每份 JSON 内的 terms 校对，保持各份的原始 part 和 checked。':'output/glossary.tsv 是本任务独立的术语表。沿用已有译名，新词仅追加到本表。'));
+   (review?'优先参考每份 JSON 内的 terms。遇到人名异写或漏词时，按需查阅本子任务根目录的 glossary.tsv。术语表只读，不要修改。保持各份的原始 part 和 checked。':'output/glossary.tsv 是本任务独立的术语表。沿用已有译名，新词仅追加到本表。'));
   return [...header,lines[start],...subset,''].join('\r\n');
  });
 }
@@ -95,8 +95,11 @@ async function writeParallelRun(parent,name,files,kind,id,count,terms,progress,a
  const parallel={version:1,kind,id,batchSize:validBatchSize(amount),groups:splitParallelFiles(inputs,count)};
  verifyParallelFiles(parallel,inputs.map(f=>f.name.slice(6)),id);
  const texts=parallelTaskTexts(source,parallel,inputs);
- const glossary=kind==='review'?null:formatGlossary(cleanProjectTerms(job,terms));
- const total=2+inputs.length+texts.length*(glossary===null?1:2);
+ const review=kind==='review';
+ // Reuse the review snapshot in every folder. Only translation workers update their own output glossary.
+ const snapshot=review?files.find(f=>f.name==='glossary.tsv')?.data:null;
+ const glossary=snapshot??formatGlossary(cleanProjectTerms(job,terms));
+ const total=2+inputs.length+texts.length*2+(review?1:0);
  let done=0,cursor=0;
  const dir=await parent.getDirectoryHandle(name,{create:true});
  for await(const prior of dir.values())throw Error('同名并行任务已存在，请重试。');
@@ -109,11 +112,12 @@ async function writeParallelRun(parent,name,files,kind,id,count,terms,progress,a
   const input=await child.getDirectoryHandle('input',{create:true});
   const output=await child.getDirectoryHandle('output',{create:true});
   for(const file of group.files)await put(input,file,inputs[cursor++].data);
-  if(glossary!==null)await put(output,'glossary.tsv',glossary);
+  await put(review?child:output,'glossary.tsv',glossary);
   await put(child,'TASK.txt',texts[index]);
  }
  // Mark complete only after all children are ready. Never store user paths,
  // original files, handles or the translation draft in this descriptor.
+ if(review)await put(dir,'glossary.tsv',glossary);
  await put(dir,'TASK.txt','这是工作台总目录。请为每个任务单独打开对应的子文件夹。\r\n'+source);
  await put(dir,'parallel.json',JSON.stringify(parallel));
  return {dir,parallel};

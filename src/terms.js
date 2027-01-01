@@ -14,6 +14,7 @@ function termState(){
  return {terms:glossaryTerms,conflicts:termConflicts,ignored:[...ignoredTerms]};
 }
 function loadTerms(state){
+ if(typeof clearTermCoverage==='function'){clearTermCoverage();closeTermAlias()}
  revisionUndo=null;
  glossaryTerms=combineGlossary([],state?.terms||[]).terms;
  termCandidates=[];termConflicts=state?.conflicts||[];ignoredTerms=new Set(state?.ignored||[]);
@@ -63,7 +64,7 @@ function renderTerms(){
     for(const c of termConflicts)if(c.source===t.source)ignoredTerms.add(termKey(c));
     ignoredTerms.add(termKey(t));glossaryTerms=glossaryTerms.filter(v=>v.source!==t.source);
     termConflicts=termConflicts.filter(v=>v.source!==t.source);termsChanged('已从本项目移除该译名。');
-   }));
+   }),termButton('添加别名',()=>openTermAlias(t)));
   }else{
    actions.append(termButton('采用',()=>setTerm(t)),termButton(type==='conflicts'?'沿用原译':'忽略',()=>{
     ignoredTerms.add(termKey(t));
@@ -76,6 +77,7 @@ function renderTerms(){
  }));
 }
 function termsChanged(message){
+ if(typeof clearTermCoverage==='function')clearTermCoverage();
  $('termMsg').textContent=message+(reviewPlan?' 当前校审使用生成时的术语快照，新改动将在下次生成时生效。':'');
  renderTerms();syncReview();
  if(linked){linked.glossary=termState();return remember()}

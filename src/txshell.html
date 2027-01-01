@@ -323,6 +323,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <button id="undoTermRevision" hidden>撤销本次校订</button>
 </div>
 <div class="actions" id="termInputs"><input id="termSource" aria-label="术语原文" placeholder="原文术语"><input id="termTarget" aria-label="术语译名" placeholder="统一译名"><input id="termNote" aria-label="术语备注" placeholder="类别或备注（可选）"><button id="termAdd">添加或更新</button></div>
+<div id="aliasEditor" hidden><strong id="aliasName"></strong>
+<div class="actions"><input id="aliasSource" aria-label="别名原文" placeholder="别名原文，如 ミオ" maxlength="128"><input id="aliasTarget" aria-label="别名对应译名" placeholder="对应译名，如 小澪" maxlength="128"><button id="aliasSave" class="main">保存别名</button><button id="aliasCancel">取消</button></div>
+<small id="aliasHelp" role="status"></small></div>
 <div class="actions"><select id="termTab" aria-label="术语分类"><option value="terms">已采用</option><option value="candidates">待确认</option><option value="conflicts">译名冲突</option></select><input type="search" id="termQuery" placeholder="搜索原文、译名或备注" aria-label="搜索术语">
 <button id="termPrev">上一页</button><span id="termPage" class="muted"></span><button id="termNext">下一页</button></div>
 <div id="termRows"></div>

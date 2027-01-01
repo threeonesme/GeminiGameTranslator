@@ -89,7 +89,7 @@ def full_round(page, as_json):
     plan_id = page.evaluate("""async()=>{
       const entries=[]
       for await(const f of reviewDir.values())entries.push(f.name)
-      if(!reviewDir.name.startsWith('校审_')||entries.sort().join('/')!=='TASK.txt/input/output')
+      if(!reviewDir.name.startsWith('校审_')||entries.sort().join('/')!=='TASK.txt/glossary.tsv/input/output')
         throw Error('Unexpected review directory layout')
       const input=await reviewDir.getDirectoryHandle('input')
       const part=reviewPlan.parts[0],data=await (await input.getFileHandle(part.name)).getFile()

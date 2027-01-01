@@ -9,7 +9,17 @@
 #termRows{max-height:330px;overflow:auto}
 #termMsg,#mergedStatus,#reviewMsg{white-space:pre-wrap;font-size:14px;color:#126353}
 #termMsg:not(:empty),#mergedStatus:not(:empty){margin:9px 0}
-#termInputs input,#decisionQuery,#termQuery{padding:7px 10px;background:#fff;border:1px solid #bdcec2;border-radius:5px;flex:1;min-width:100px;max-width:100%}
+#aliasEditor,#coverageCard{margin:12px 0;padding:1px 14px 10px;border:1px solid #cbded7;border-radius:9px;background:#f4f9f7;overflow-wrap:anywhere}
+#aliasEditor{padding-top:12px}
+#aliasEditor strong,#coverageSummary{color:#126353}
+#coverageSummary{border-top:1px solid #d4e5de;padding-top:12px;font-weight:600}
+#coverageCard button,#aliasEditor button,#coverageCard select{padding:7px 12px;font-size:14px}
+#coverageRows>div{display:grid;grid-template-columns:minmax(160px,1fr) 2fr;gap:4px 15px;padding:10px 0;border-top:1px solid #d3e2de;font-size:14px}
+#coverageRows small{grid-column:1/-1}
+#coverageRows strong{color:#145d52}
+#coverageRows .warn{color:#964914}
+@media(max-width:650px){#coverageRows>div{grid-template-columns:1fr}.termRow div{display:flex;flex-wrap:wrap;gap:4px}.termRow div button+button{margin-left:0}}
+#aliasEditor input,#coverageQuery,#termInputs input,#decisionQuery,#termQuery{padding:7px 10px;background:#fff;border:1px solid #bdcec2;border-radius:5px;flex:1;min-width:100px;max-width:100%}
 #termInputs #termNote{flex:1.3}
 .termRow{display:grid;grid-template-columns:1fr 1fr 1.4fr auto;gap:10px;padding:7px 3px;font-size:13px;align-items:center;border-top:1px solid #dce5de}
 .termRow span:nth-child(2){color:#106756;font-weight:bold}

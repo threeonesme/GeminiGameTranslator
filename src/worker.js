@@ -25,7 +25,12 @@ if(typeof document==='undefined'){
   try{
    if(volumes){self.volumeScan=true;await prepareVolumes(file);return}
    if(review){
-    const plan=prepareReview(review.job,review.base,review.mode,review.terms);
+    if(review.coverage){
+     self.volumeScan=true;
+     const stats=await scanReviewTerms(review);
+     self.postMessage({type:'review',plan:stats});return;
+    }
+    const plan=prepareReview(review.job,review.base,review.mode,review.terms,review.version);
     self.postMessage({type:'review',plan});return;
    }
    if(!args[0]&&options.renpy){

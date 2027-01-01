@@ -17,6 +17,7 @@
 !/docs/export.png
 !/docs/filter.png
 !/docs/glossary.png
+!/docs/term-coverage.png
 !/docs/format-xunity.png
 !/docs/format-comic.png
 !/docs/format-txt.png
@@ -107,6 +108,9 @@
 !/src/relayui.js
 !/src/resume.js
 !/src/reviewcore.js
+!/src/reviewmatch.js
+!/src/reviewstats.js
+!/src/coverage.js
 !/src/reviews.css
 !/src/reviews.html
 !/src/roles.js
@@ -152,6 +156,8 @@
 !/tests/test_relaypacket.js
 !/tests/test_resume.py
 !/tests/test_review.py
+!/tests/test_review_glossary.py
+!/tests/test_review_matching.py
 !/tests/test_review_monitor.py
 !/tests/test_review_prompt.py
 !/tests/test_termsync.py

@@ -21,6 +21,17 @@
 </div>
 <div class="muted" id="reviewHint"></div>
 </div></details>
+<div id="coverageCard">
+<div class="actions"><button id="coverageScan">术语覆盖报告</button><label id="coverageScope" hidden><input type="checkbox" id="coverageAll"> 包含其他已保存卷</label><span class="muted" id="coverageNote">用初译检查译名，结果仅供核对。</span></div>
+<div id="coverageReport" hidden>
+<div id="coverageSummary" role="status"></div>
+<div class="actions"><select id="coverageFilter" aria-label="筛选术语覆盖结果"><option value="all">全部术语</option><option value="lines">已命中</option><option value="issues">疑似漏用</option><option value="mixed">部分采用</option><option value="ambiguous">歧义</option><option value="variant">变体命中</option><option value="gaps">待补译</option><option value="unused">未命中</option></select>
+<input type="search" id="coverageQuery" aria-label="搜索覆盖结果" placeholder="搜索原词或译名">
+<button id="coverageExport">下载完整 TSV</button><button id="coverageHide">收起</button></div>
+<div id="coverageRows"></div>
+<div class="actions"><button id="coveragePrev">上一页</button><span class="muted" id="coveragePage"></span><button id="coverageNext">下一页</button></div>
+<small>每个词条显示一条例句，优先列出疑点。部分采用表示有的行使用了指定译名，有的行可能没用。代词、省略和同名都可能造成误报。</small>
+</div></div>
 <progress id="reviewProgress" hidden max="100" aria-label="校审任务进度"></progress>
 <div id="reviewRun" hidden>
 <div class="flex"><strong id="reviewName"></strong><span class="muted" id="reviewSize"></span></div>
