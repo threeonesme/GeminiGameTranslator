@@ -142,7 +142,7 @@ $('serialApply').onclick=async()=>{
  if(!$('translationBatch').hidden){
   const files=translationFileNames(job,links.filter(l=>l.dir).at(-1)?.allowed);
   const next=files.findIndex(name=>job.blocks[+name.slice(5,-4)-1].some(r=>!r.localOnly&&!result?.found.has(r.n)));
-  $('translationRange').value=String(Math.floor(Math.max(0,next)/limit)*limit);
+  $('translationRange').value=String(nextBatchStart||Math.floor(Math.max(0,next)/limit)*limit);
   showBinding();
  }
  $('copyMsg').textContent='已调整。请复制新指令，已生成的文件不变。';

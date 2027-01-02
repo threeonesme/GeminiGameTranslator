@@ -1,13 +1,43 @@
 // The same button is used for an initial batch, a continuation, or a new
 // account. Preview never requests write permission and never syncs any file.
-function laneSelection(m,l){
- const files=[];
- for(const file of l.group.files){
-  if(m.seen.has(file)||m.completed.has(file))continue;
-  files.push(file);
-  if(files.length===l.size)break;
+function buildLaneGaps(v,x,l,i,lane){
+ const {m}=v;
+ const box=monitorElement('div',null,'laneGaps');
+ const note=monitorElement('small','','gapNote');
+ x.gaps=box;x.gapNote=note;
+ box.hidden=true;box.append(note);
+ if(v.command){
+  const repair=monitorElement('button','单独补漏','gapRepair');
+  const hold=monitorElement('button','','gapHold');
+  x.repair=repair;x.hold=hold;
+  repair.title='确认本组已停写，再复制仅含待补文件的指令';
+  repair.onclick=()=>buildLanePrompt(v,x,l,i,false,true);
+  hold.title='确认本批已结束后，将剩下的文件留到最后，不改动任何译文';
+  hold.onclick=async()=>{
+   if(m.busy||handoffBlock(m))return;
+   const q=translationQueue(m,i);
+   if(!q.tail.length||hold.dataset.files!==q.tail.join(','))return;
+   l.held=[...q.deferred,...q.tail];
+   m.notice=l.group.name+' 已将 '+q.tail.length+' 份留到最后。可随时单独补漏，已有文件不会重写。';
+   m.revision++;paintMonitor(m);
+   await savePanel(m);
+  };
+  box.append(repair,hold);
  }
- return files;
+ lane.append(box);
+}
+function paintLaneGaps(x,q,m){
+ const {deferred,tail,next}=q;
+ x.gaps.hidden=relayOpen(m)||!deferred.length&&!tail.length;
+ if(x.gaps.hidden)return;
+ const count=deferred.length;
+ x.gapNote.textContent=count?'待补 '+count+' 份 · '+deferred.join('、'):'本批尾部未写入，确认停写后可暂缓。';
+ if(!x.repair)return;
+ x.repair.hidden=!count||!next.length;
+ x.hold.hidden=!tail.length;
+ x.hold.textContent='余下 '+tail.length+' 份留到最后';
+ x.hold.dataset.files=tail.join(',');
+ x.hold.disabled=x.repair.disabled=!!(m.busy||reading||writing||reviewBusy);
 }
 function laneRangeText(files){
  if(!files.length)return '无待写入文件';
@@ -19,14 +49,16 @@ function clearLanePreview(x){
  x.issues.hidden=true;x.issues.textContent='';
  x.copy.classList.remove('laneCopied');
  x.checked=null;x.copied=false;
+ x.details.querySelector('summary').textContent='查看完整指令';
 }
-function paintTranslationLane(x,l,m){
+function paintTranslationLane(x,l,m,q=translationQueue(m,m.lanes.indexOf(l))){
  if(x.relayMode||relayOpen(m))return;
- const files=laneSelection(m,l);
+ const repairing=!q.next.length&&q.deferred.length>0;
+ const files=(repairing?q.deferred:q.next).slice(0,l.size);
  if(document.activeElement!==x.amount&&x.amount.dataset.size!==String(l.size)){
   x.amount.value=l.size;x.amount.dataset.size=l.size;
  }
- const key=[l.size,l.seen,l.count,l.invalid.length,files.join(',')].join('/');
+ const key=[l.size,l.seen,l.count,l.invalid.length,q.deferred.join(','),files.join(',')].join('/');
  if(x.key!==key){
   x.key=key;
   if(!x.scanning)clearLanePreview(x);
@@ -34,17 +66,21 @@ function paintTranslationLane(x,l,m){
  const resume=laneMeasure(l,Date.now()).stalled&&(!x.copied||Date.now()-x.copiedAt>=stallInterval);
  if(resume)x.copy.classList.remove('laneCopied');
  const selected=x.checked||files;
- x.rangeBox.textContent=selected.length?'下一批 · '+selected.length+' 份':'已无待翻文件';
+ x.rangeBox.textContent=selected.length?(repairing?'补漏 · ':'下一批 · ')+selected.length+' 份':'已无待翻文件';
  x.span.textContent=laneRangeText(selected);
  x.copy.disabled=!!(m.busy||reading||writing||reviewBusy||!files.length);
  x.copy.textContent=x.scanning?(x.preview?'正在预览…':'正在准备…'):
-  !files.length?'无需发送':resume?'复制'+l.group.name+'接续指令':
+  !files.length?'无需发送':repairing?'复制'+l.group.name+'补漏指令':resume?'复制'+l.group.name+'接续指令':
   x.copied?'已复制 '+l.group.name+' ✓':'复制'+l.group.name+'指令';
  x.details.hidden=!files.length&&!x.issues.textContent;
 }
 function configureTranslationLane(v,x,l,i){
  const {m}=v;
- x.amount.onchange=()=>{
+ // Copy applies the typed limit itself. Clearing a long message on blur
+ // would move the button between pointerdown and click.
+ x.amount.onkeydown=e=>{if(e.key==='Enter')x.amount.blur()};
+ x.amount.onblur=e=>{
+  if(e.relatedTarget===x.copy||e.relatedTarget===x.repair)return;
   if(x.amount.reportValidity()&&x.amount.valueAsNumber!==l.size)changeLaneSize(m,l,x.amount.valueAsNumber);
  };
  x.copy.classList.add('laneCopy');
@@ -61,7 +97,7 @@ function configureTranslationLane(v,x,l,i){
   return buildLanePrompt(v,x,l,i,false);
  };
 }
-async function buildLanePrompt(v,x,l,i,preview){
+async function buildLanePrompt(v,x,l,i,preview,repair=false){
  const {m}=v;
  if(m.busy||x.scanning||relayOpen(m))return;
  const blocked=handoffBlock(m);
@@ -82,18 +118,19 @@ async function buildLanePrompt(v,x,l,i,preview){
  writing=true;
  syncReview();paintMonitor(m);
  try{
-  const lane=await planLaneCommand(m,i,active,progress,limit,!preview);
+  const lane=await planLaneCommand(m,i,active,progress,limit,!preview,repair);
   if(!active())return;
-  x.checked=lane.files;
+  x.checked=repair?null:lane.files;
   if(lane.issues.length){
    x.issues.textContent=lane.issues.join('\n');x.issues.hidden=false;
   }
   if(!lane.prompt){
-   x.msg.textContent=lane.issues.length?'没有可直接翻译的文件，请查看待查清单。':'本组已收齐，无需发送。';
+   x.msg.textContent=lane.issues.length?'没有可直接翻译的文件，请查看待查清单。':(repair?'待补文件已写入，未复制其他文件。':'本组已收齐，无需发送。');
    x.text.placeholder='没有可复制的待译内容。';
    return;
   }
   x.text.value=lane.prompt;
+  x.details.querySelector('summary').textContent=lane.repair?'查看补漏指令':'查看完整指令';
   const notes=[lane.terms.length+' 条本组匹配术语',
    lane.samples.length?lane.samples.length+' 组译例':'暂无可用译例'];
   if(lane.conflicts)notes.push(lane.conflicts+' 个疑义词留待校审前核对');
@@ -103,12 +140,20 @@ async function buildLanePrompt(v,x,l,i,preview){
   }else{
    try{
     await navigator.clipboard.writeText(lane.prompt);
-    x.copied=true;x.copiedAt=Date.now();x.copy.classList.add('laneCopied');
+    x.copied=!repair;x.copiedAt=Date.now();
+    if(x.copied)x.copy.classList.add('laneCopied');
+    if(lane.repair)notes.unshift('已复制 '+lane.files.length+' 份补漏指令');
     x.msg.textContent=notes.join(' · ');
    }catch{
     x.details.open=true;selectText=true;
     x.msg.textContent='指令已准备好，按 Ctrl+C 复制选中的文字。'+(lane.warning||'');
    }
+   // Persist only the last offered list and unresolved omissions, never
+   // a synthetic success. Copying a repair must not advance the main list.
+   if(!active())return;
+   l.held=lane.deferred;
+   if(!lane.repair){l.issued=lane.files.slice();l.windowSize=limit}
+   await savePanel(m);
   }
  }catch(e){
   if(active()){

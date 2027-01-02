@@ -5,6 +5,74 @@ from playwright.sync_api import expect, sync_playwright
 from test_page import PAGE, render, source
 from ui_steps import reveal, set_lines
 
+def serial_gaps(p):
+    """Recommend the next range without losing missing, partial or bad rows."""
+    p.evaluate(r"""()=>{
+      const files=job.blocks.map((rows,i)=>({
+        name:'part_'+z(i+1,4)+'.txt',text:rows.map(r=>r.send).join('\n')
+      }));
+      window.sampleBatch=(n,skip=[],partial=false)=>{
+        const streams=files.slice(0,n).filter((_,i)=>!skip.includes(i+1));
+        if(partial)streams[0]={...streams[0],text:streams[0].text.split('\n').slice(1).join('\n')};
+        consume(streams);
+      };
+      sampleBatch(100,[22,67]);
+    }""")
+    p.click('#stepCheck')
+    expect(p.locator('#toInstruction')).to_contain_text('第 2 批')
+    expect(p.locator('#checkGuide')).to_contain_text('已收齐 98 份，另有 2 份待补')
+    expect(p.locator('#qcCount')).to_contain_text('98 / 102 份')
+    for name in ('part_0022.txt', 'part_0067.txt'):
+        expect(p.locator('#pending')).to_contain_text(name)
+    expect(p.locator('#download')).to_be_disabled()
+    p.click('#toInstruction')
+    expect(p.locator('#translationRange')).to_have_value('100')
+    p.select_option('#translationRange','0')
+    expect(p.locator('#translationRange')).to_have_value('0')
+    p.fill('#serialAmount','50')
+    p.click('#serialApply')
+    expect(p.locator('#translationRange')).to_have_value('100')
+    assert 'part_0101.txt' in p.locator('#task').input_value()
+    p.click('#stepCheck')
+    expect(p.locator('#toInstruction')).to_contain_text('第 3 批')
+    for args in ('100,[3,4,5]', '100,[23],true', '99,[22]', '100,[100]'):
+        p.evaluate('sampleBatch('+args+')')
+        assert p.evaluate('nextBatchStart===0&&!result.ok')
+    p.evaluate('sampleBatch(100,[6,7,67,72])')
+    expect(p.locator('#checkGuide')).to_contain_text('已收齐 96 份，另有 4 份待补')
+    p.evaluate('sampleBatch(102,[22,67])')
+    assert p.evaluate('nextBatchStart===0&&!result.ok')
+    expect(p.locator('#retryTask')).to_be_visible()
+    expect(p.locator('#download')).to_be_disabled()
+    p.evaluate('sampleBatch(102)')
+    expect(p.locator('#download')).to_be_enabled()
+    assert p.evaluate("result.ok&&!$('pending').textContent")
+    print('PASS serial batch gaps, manual range, resized batches, partial output and final repair')
+
+    # Count only files on the outgoing manifest. The protected second block
+    # never goes to Gemini, so the first batch is 0001, 0003, 0004.
+    p.goto(PAGE.as_uri())
+    p.set_input_files('#source',source('story.txt','朝です。\nhttps://example.org\n昼です。\n夕方です。\n夜です。'))
+    expect(p.locator('#stats')).to_contain_text('story.txt')
+    set_lines(p, 1)
+    with p.expect_download():
+        p.click('#pack')
+    p.fill('#serialAmount','3')
+    p.click('#serialApply')
+    assert p.evaluate(r"""()=>{
+      const files=job.blocks.map((rows,i)=>({name:'part_'+z(i+1,4)+'.txt',text:rows[0].send}));
+      const [a,,c,d]=files;
+      consume([a,{...d,name:c.name}]);
+      if(nextBatchStart||!result.placement.size)return false;
+      consume([a,{...c,text:job.blocks[2][0].tag+' ⟦P1⟧'},d]);
+      if(nextBatchStart||!result.blocked.size)return false;
+      consume([a,d]);
+      return nextBatchStart===3&&nextBatchGaps===1&&job.sendBlocks===4;
+    }""")
+    expect(p.locator('#translationRange')).to_have_value('3')
+    assert 'part_0005.txt' in p.locator('#task').input_value()
+    print('PASS serial protection gaps, misplaced rows and invalid markers')
+
 def main():
     assert PAGE.read_text(encoding='utf8') == render()
     key = '（{G_PlayerName} さん、\r\n　{g_playername} さん、出発です。 ）'
@@ -82,6 +150,7 @@ def main():
         p.click('#toInstruction')
         expect(p.locator('#translationRange')).to_have_value('100')
         assert p.evaluate("$('task').value.includes('part_0101.txt')&&$('task').value.includes('part_0102.txt')")
+        serial_gaps(p)
         assert not errors,errors
         print('PASS mixed variable numbering, genuine prior translations, legacy compatibility, copy ranges and exact output')
         b.close()

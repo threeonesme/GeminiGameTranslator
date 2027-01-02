@@ -27,6 +27,7 @@
 !/docs/volumes.png
 !/docs/manual.png
 !/docs/parallel-board.png
+!/docs/parallel-gaps.png
 !/docs/parallel-repair.png
 !/docs/parallel-skip.png
 !/docs/parallel-start.png
@@ -152,6 +153,7 @@
 !/tests/test_glossary_revision.py
 !/tests/test_guide_examples.py
 !/tests/test_handoff.py
+!/tests/test_batch_gaps.py
 !/tests/test_independent.py
 !/tests/test_large.py
 !/tests/test_page.py

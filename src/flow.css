@@ -179,6 +179,10 @@ details.fold[open],#creditPane[open],#reviewBox[open],#tools>details[open]{paddi
 .taskLane .fileRange{font:13px/1.5 Consolas,monospace}
 .taskLane select{width:100%;min-width:0;font-size:13px;margin:8px 0 0;padding:7px 6px}
 .taskLane button{width:100%;margin:12px 0 5px}
+.taskLane .laneGaps{margin:8px 0;padding:8px 10px;border-left:3px solid #d69e42;border-radius:4px;background:#fff6e6;color:#784a16}
+.taskLane .gapNote{color:inherit;max-height:90px;overflow:auto;font-size:13px}
+.taskLane .laneGaps button{width:auto;margin:6px 8px 0 0;padding:3px 9px;font-size:13px;border-color:#d3b98d;background:#fffdf9;color:#684316}
+.taskLane .laneGaps button:hover:enabled{background:#ffedca}
 .taskLane details{margin:4px 0 0;padding:0;border:none}
 .taskLane summary{font-weight:400;font-size:13px}
 .taskLane textarea{margin-top:6px;font-size:13px}

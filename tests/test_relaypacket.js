@@ -28,6 +28,19 @@ assert.equal(copy.example.stopped,true);
 const reply=JSON.stringify(copy.example);
 assert.equal(checkRelayReceipt(copy,reply),true);
 assert.equal(checkRelayReceipt(packet,JSON.stringify(copy.example,null,2)+'\r\n'),true);
+// A smaller count needs a matching on-disk count, independently verified
+// by the caller. Old workers may still return the original full example.
+const partial=JSON.stringify({...copy.example,completed:1});
+assert.equal(checkRelayReceipt(copy,partial,1),true);
+assert.equal(checkRelayReceipt(copy,reply,1),true);
+for(const n of [0,3,1.5,'1',null])assert.throws(()=>checkRelayReceipt(copy,reply,n));
+const large=makeRelayPacket(session,{...group,files:[...group.files,'part_10001.txt']},
+  1,[...group.files,'part_10001.txt']);
+assert.throws(()=>checkRelayReceipt(large,JSON.stringify(large.example),1));
+assert.equal(checkRelayReceipt(large,JSON.stringify({...large.example,completed:2}),2),true);
+assert.throws(()=>checkRelayReceipt(large,JSON.stringify({...large.example,completed:2}),3));
+assert.throws(()=>checkRelayReceipt(large,JSON.stringify({...large.example,completed:2,stopped:false}),2));
+assert.throws(()=>checkRelayReceipt(large,JSON.stringify({...large.example,completed:2,code:packet.code}),2));
 const another=make();
 assert.notEqual(packet.code,another.code);
 assert.throws(()=>checkRelayReceipt(another,reply),/回执码/);
@@ -58,6 +71,6 @@ assert.ok(command.length<=600);
 for(const snippet of [
  '任务03',session.jobId,'relay_'+session.id,'go_0003.json','STOP.txt','TASK.txt',
  'end:true','output/glossary.tsv','严禁覆盖','example','receipt','15 秒','10 分钟',
- '不与其他组同步','禁止访问上级','禁止联网','脚本','排程','停写','无法等待'
+ '不与其他组同步','漏写','completed','禁止访问上级','禁止联网','脚本','排程','停写','无法等待'
 ])assert.ok(command.includes(snippet),snippet);
 console.log('PASS relay packets, strict receipts, restart and end instructions');

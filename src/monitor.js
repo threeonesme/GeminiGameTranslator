@@ -11,6 +11,8 @@ function monitorFor(run){
  const lanes=info.groups.map((g,i)=>({
   group:g,anchor:bounded(cfg.anchors,i),size:validBatchSize(cfg.limits?.[i]??size),points:[],changed:Date.now(),count:0,
   history:Array.isArray(cfg.history?.[i])?cfg.history[i].slice():[],
+  held:cfg.held?.[i]||[],issued:cfg.issued?.[i]||[],
+  windowSize:validBatchSize(cfg.windows?.[i]??cfg.limits?.[i]??size),
   seen:0,gap:0,invalid:[]
  }));
  m={run,info,lanes,size,review:info.kind==='review',auto:cfg.auto!==false,cache:new Map(),seq:0,
@@ -23,8 +25,49 @@ function monitorFor(run){
 async function savePanel(m){
  m.info.batchSize=m.size;
  m.run.panel={size:m.size,auto:m.auto,anchors:m.lanes.map(l=>l.anchor),history:m.lanes.map(l=>l.history),limits:m.lanes.map(l=>l.size)};
+ if(!m.review)Object.assign(m.run.panel,{
+  held:m.lanes.map(l=>l.held),issued:m.lanes.map(l=>l.issued),windows:m.lanes.map(l=>l.windowSize)
+ });
  if(m.review){if(reviewRecord===m.run)await persistReview()}
  else if(activeTranslationRun()===m.run&&linked)await remember();
+}
+// Never infer a missing file from the numeric part ID. Protected rows and
+// retries can leave intentional jumps in a group's assigned manifest.
+// Completed, present-but-invalid, and deferred are three distinct states.
+function translationQueue(m,i,seen=m.seen,completed=m.completed){
+ const l=m.lanes[i],files=l.group.files;
+ const deferred=[],next=[];
+ const absent=f=>!seen.has(f)&&!completed.has(f);
+ const relay=m.run.relay?.lanes?.[i];
+ const held=new Set([...l.held,...(relay?.deferred||[])]);
+ let last=files.length-1,tail=[];
+ while(last>=0&&absent(files[last]))last--;
+ function examine(batch,end){
+  if(!batch.some(f=>completed.has(f)))return;
+  const holes=batch.filter(f=>absent(f)&&!held.has(f));
+  if(!holes.length||holes.length>2)return;
+  // Reaching a batch boundary is evidence of an interior omission.
+  // A missing tail can also mean a disconnect: offer a deliberate choice.
+  if(end<=last)for(const f of holes)held.add(f);
+  else if(end+1<files.length)tail=holes;
+ }
+ // Remember the actual list used after a resize, restart or sparse retry.
+ // Older projects have only the original manifest and batch size.
+ let start=0;
+ if(l.issued.length){
+  const end=files.indexOf(l.issued.at(-1));
+  if(end>=0){
+   examine(l.issued,end);
+   start=end+1;
+  }
+ }
+ for(;start<=last;start+=l.windowSize){
+  const end=Math.min(files.length,start+l.windowSize);
+  examine(files.slice(start,end),end-1);
+ }
+ for(const f of files)if(absent(f))(held.has(f)?deferred:next).push(f);
+ if(tail.length===next.length||tail.some((f,k)=>f!==next[k]))tail=[];
+ return {next,deferred,tail};
 }
 function sampleLane(l,count,seen,now){
  if(count!==l.count||seen!==l.seen||!l.points.length)l.changed=now;

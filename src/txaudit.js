@@ -86,24 +86,38 @@ $('morePage').onclick=()=>{auditPage++;renderAudit()};
 $('exportAudit').onclick=()=>{if(job?.managed)save('筛选清单_'+job.id+'.txt','\uFEFF原序\t处理及原因\t兼容译表\t编号\t分片\t复核\t字段依据\t原键（JSON 转义）\r\n'+auditBody(job))};
 $('openReview').onclick=()=>{$('kind').value=job.records.some(r=>r.look===1)?'priority':'any';$('query').value='';$('reviewBox').open=true;auditPage=0;renderAudit();$('reviewBox').scrollIntoView({block:'start'})};
 $('resetManual').onclick=()=>{overrides.clear();configure()};
+// Recommend a range only at a batch boundary. The imported draft and every
+// missing ID stay untouched, including after the last batch or a later read.
+function serialAdvance(delivered,limit){
+ const end=delivered.lastIndexOf(true)+1;
+ if(!end||end===delivered.length||end%limit)return;
+ let gaps=0;
+ for(let i=0;i<end;i+=limit){
+  let absent=0;
+  for(let j=i;j<i+limit;j++)if(!delivered[j])absent++;
+  if(absent>2||absent===limit)return;
+  gaps+=absent;
+ }
+ nextBatchStart=end;nextBatchGaps=gaps;
+}
 function describeQC(){
- nextBatchStart=0;
+ nextBatchStart=nextBatchGaps=0;
  $('qcLine').hidden=!result||!sentCount(job);$('pending').textContent='';
  if($('qcLine').hidden)return;
- let leading=0,leadingRows=0,consecutive=true;
- const missing=job.blocks.flatMap((b,i)=>{
-  const n=b.filter(r=>!result.found.has(r.n)).length;
-  if(n)consecutive=false;
-  if(consecutive){
-   const sent=b.reduce((total,r)=>total+Number(!r.localOnly),0);
-   if(sent){leading++;leadingRows+=sent}
+ const missing=[],delivered=[];
+ let partial=false;
+ for(const [i,block] of job.blocks.entries()){
+  let sent=0,n=0;
+  for(const r of block)if(!r.localOnly){
+   sent++;if(!result.found.has(r.n))n++;
   }
-  return n?['part_'+z(i+1,4)+'.txt（'+n+' 条）']:[];
- });
- // Only offer the next batch after uninterrupted, complete batches. Skip
- // local-only blocks just like batchCommand and leave partial batches alone.
- if(missing.length&&leading%serialBatchSize()===0&&leadingRows===receivedCount(job,result)&&
-    !links.length&&!result.blocked.size&&!result.unassigned.length)nextBatchStart=leading;
+  if(!sent)continue;
+  delivered.push(n===0);
+  if(n&&n<sent)partial=true;
+  if(n)missing.push('part_'+z(i+1,4)+'.txt（'+n+' 条）');
+ }
+ if(!partial&&!linked?.parallel&&!links.length&&!result.blocked.size&&!result.unassigned.length&&!result.placement?.size)
+  serialAdvance(delivered,serialBatchSize());
  $('qcCount').textContent='已收齐 '+(job.sendBlocks-missing.length)+' / '+job.sendBlocks+' 份　·　需处理 '+result.errors.length+' 项　·　提醒 '+result.warn.length+' 项';
  if(missing.length)$('pending').textContent='尚缺或须修复　'+missing.slice(0,10).join('、')+(missing.length>10?' 等 '+missing.length+' 份。完整列表可下载。':'');
 }

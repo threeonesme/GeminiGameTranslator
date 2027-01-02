@@ -167,6 +167,157 @@ def recover(browser):
     print('PASS partial write, single-worker restart, custom batch, old receipt ignored and other workers free')
 
 
+def omitted_files(browser):
+    # Each worker has three batches of four. Leave both interior and trailing
+    # holes, including in the final batch. Never count any as written.
+    p, errors = setup(browser,60)
+    p.fill('#translationLanes .batchAmount','4')
+    run_action(p,'#translationLanes .batchApply')
+    arm(p)
+    p.evaluate(r"""async()=>{
+      for(let i=0;i<5;i++){
+        const {packet}=linked.relay.lanes[i],output=await out(i);
+        const skipped=[[1],[0,3],[0,1,2],[],[1]][i];
+        for(const [j,f] of packet.files.entries()){
+          if(skipped.includes(j))continue;
+          const n=+f.slice(5,-4);
+          const text=(i===3&&j===1?job.rows[n].tag:job.rows[n-1].tag)+' 译文'+n+'。';
+          await writeLocalFile(output,f,text);
+        }
+        const completed=[4,2,1,4,2][i];
+        const receipt={...packet.example,completed};
+        await writeLocalFile(await gate(i),packet.receipt,JSON.stringify(receipt));
+      }
+    }""")
+    # Full-count legacy and exact partial receipts work. Too many holes,
+    # wrong IDs or a partial count inconsistent with disk must stop the lane.
+    assert p.evaluate('pulse()')[:2]==['waiting',[2,2,1,1,1]]
+    assert p.evaluate("""()=>{
+      const [a,b,...rest]=linked.relay.lanes,m=monitorFor(linked);
+      return a.deferred.join()==='part_0002.txt'&&b.deferred.join()==='part_0013.txt,part_0016.txt'&&
+        a.packet.files[0]==='part_0005.txt'&&b.packet.files[0]==='part_0017.txt'&&
+        rest.every(l=>l.error)&&!m.completed.has(a.deferred[0])&&!m.seen.has(a.deferred[0]);
+    }""")
+    expect(p.locator('#translationLanes .taskLane').first).to_contain_text('1 份待补')
+    run_action(p,'.relayPause')
+    p.reload()
+    open_project(p)
+    init(p)
+    reveal(p,'#translationLanes','Send')
+    run_action(p,'.relayResume')
+    p.evaluate("async()=>{await reply(0);await reply(1)}")
+    assert p.evaluate('pulse()')[:2]==['waiting',[3,3,1,1,1]]
+    p.evaluate(r"""async()=>{
+      const a=linked.relay.lanes[0],output=await out(0);
+      for(const f of a.packet.files.slice(0,-1)){
+        const n=+f.slice(5,-4);
+        await writeLocalFile(output,f,job.rows[n-1].tag+' 译文'+n+'。');
+      }
+      await writeLocalFile(await gate(0),a.packet.receipt,JSON.stringify({...a.packet.example,completed:3}));
+      await reply(1);
+    }""")
+    assert p.evaluate('pulse()')[:2]==['waiting',[4,4,1,1,1]]
+    assert p.evaluate("""async()=>{
+      const [a,b]=linked.relay.lanes;
+      return a.packet.end&&b.packet.end&&a.deferred.join()==='part_0002.txt,part_0012.txt'&&
+        b.deferred.join()==='part_0013.txt,part_0016.txt'&&
+        !await relayRead(await out(0),'part_0002.txt')&&!await relayRead(await out(0),'part_0012.txt');
+    }""")
+    expect(p.locator('#translationLanes .taskLane').first).to_contain_text('2 份待补')
+    run_action(p,'.relayStop')
+    run_action(p,'#readNow','Send')
+    assert p.evaluate('!result.ok&&!result.found.has(2)&&!result.found.has(12)&&result.found.has(11)')
+    assert not errors,errors
+    p.close()
+    print('PASS missing 1–2 receipts, final gaps, persistence and strict validation on other lanes')
+
+
+def recover_with_gap(browser):
+    p, errors = setup(browser)
+    arm(p)
+    p.evaluate(r"""async()=>{
+      const lane=linked.relay.lanes[0];
+      await reply(0,'partial');
+      await writeLocalFile(await gate(0),lane.packet.receipt,JSON.stringify(lane.packet.example));
+    }""")
+    assert p.evaluate('pulse()')[:2]==['waiting',[2,1,1,1,1]]
+    p.evaluate("reply(0,'partial')")
+    p.locator('.relayLaneStopped').first.check()
+    run_action(p,'#translationLanes .taskLane:first-child .relayRecover')
+    assert p.evaluate("""()=>{
+      const lane=linked.relay.lanes[0];
+      return lane.deferred.join()==='part_0002.txt'&&lane.packet.files.join()==='part_0004.txt,part_0005.txt';
+    }""")
+    p.evaluate('async()=>{for(let i=0;i<5;i++)await reply(i)}')
+    p.evaluate('pulse()')
+    for _ in range(2):
+        p.evaluate('async()=>{for(let i=1;i<5;i++)await reply(i)}')
+        p.evaluate('pulse()')
+    assert p.evaluate("linked.relay.phase==='complete'&&monitorFor(linked).completed.size===24")
+    expect(p.locator('#translationLanes .relayNote')).to_contain_text('1 份待补')
+    run_action(p,'#readNow','Send')
+    assert p.evaluate('!result.ok&&result.found.size===24&&!result.found.has(2)')
+    reveal(p,'#translationLanes','Send')
+    if not p.locator('#translationLanes .relayControls').evaluate('el=>el.open'):
+        p.click('#translationLanes .relayControls summary')
+    p.check('.relayStopped')
+    run_action(p,'.relayStart')
+    assert p.evaluate("linked.relay.lanes[0].packet.files.join()==='part_0002.txt'")
+    assert p.evaluate("linked.relay.lanes[0].deferred.join()==='part_0002.txt'")
+    run_action(p,'.relayStop')
+    assert p.evaluate("translationQueue(monitorFor(linked),0).deferred.join()==='part_0002.txt'")
+    p.check('.relayStopped')
+    run_action(p,'.relayStart')
+    p.locator('.relayLaneStopped').first.check()
+    run_action(p,'#translationLanes .taskLane:first-child .relayRecover')
+    assert p.evaluate("linked.relay.lanes[0].packet.files.join()==='part_0002.txt'")
+    p.evaluate('reply(0)')
+    assert p.evaluate('pulse()')[0]=='complete'
+    assert p.evaluate('!linked.relay.lanes[0].deferred.length')
+    expect(p.locator('#translationLanes .relayNote')).not_to_contain_text('份待补')
+    run_action(p,'#readNow','Send')
+    assert p.evaluate('result.ok&&result.found.size===25')
+    assert not errors,errors
+    p.close()
+    print('PASS a previously deferred file stays out of recovery and is the only follow-up job')
+
+
+def switch_with_gaps(browser):
+    p,errors=setup(browser,40)
+    first='#translationLanes .taskLane:first-child '
+    p.evaluate("async()=>writeLocalFile(await out(0),'part_0001.txt',job.rows[0].tag+' 译文1。')")
+    p.evaluate("readMonitor(monitorFor(linked),true)")
+    run_action(p,first+'.gapHold')
+    arm(p)
+    assert p.evaluate("linked.relay.lanes[0].packet.files.join()==='part_0003.txt,part_0004.txt'")
+    p.evaluate("""async()=>{
+      const lane=linked.relay.lanes[0];
+      await reply(0,'partial');
+      await writeLocalFile(await gate(0),lane.packet.receipt,JSON.stringify({...lane.packet.example,completed:1}));
+    }""")
+    assert p.evaluate('pulse()')[:2]==['waiting',[2,1,1,1,1]]
+    run_action(p,'.relayStop')
+    p.reload()
+    open_project(p)
+    init(p)
+    reveal(p,'#translationLanes','Send')
+    assert p.evaluate("translationQueue(monitorFor(linked),0).deferred.join()==='part_0002.txt,part_0004.txt'")
+    run_action(p,first+'.laneCopy')
+    assert p.locator(first+'textarea').evaluate(r"el=>el.value.match(/part_\d+\.txt/g)")==['part_0005.txt','part_0006.txt']
+    run_action(p,first+'.gapRepair')
+    assert p.locator(first+'textarea').evaluate(r"el=>el.value.match(/part_\d+\.txt/g)")==['part_0002.txt','part_0004.txt']
+    arm(p)
+    assert p.evaluate("""()=>{
+      const lane=linked.relay.lanes[0];
+      return lane.queue.join()==='part_0005.txt,part_0006.txt,part_0007.txt,part_0008.txt'&&
+        lane.deferred.join()==='part_0002.txt,part_0004.txt';
+    }""")
+    run_action(p,'.relayStop')
+    assert not errors,errors
+    p.close()
+    print('PASS ordinary > relay > ordinary > relay, both sets of omissions stay available')
+
+
 def local_failures(browser):
     p,errors=setup(browser)
     arm(p)
@@ -269,6 +420,9 @@ def main():
         for mode in ['broken','stale','absent','conflict']:
             interrupt(browser,mode)
         recover(browser)
+        omitted_files(browser)
+        recover_with_gap(browser)
+        switch_with_gaps(browser)
         local_failures(browser)
         audit_after_relay(browser)
         legacy(browser)

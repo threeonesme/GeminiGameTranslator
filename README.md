@@ -2,7 +2,7 @@
 
 配合 Gemini 将游戏文本、漫画提取稿和小说翻译成简体中文。支持并行翻译、断线接续、术语审核和双语校审，按原格式导出。
 
-**[下载工作台 ZIP](https://github.com/threeonesme/GeminiGameTranslator/releases/download/v1.5.0/GeminiGameTranslator-v1.5.0.zip)**　·　**[详细教程](./docs/详细教程.md)**　·　[版本记录](https://github.com/threeonesme/GeminiGameTranslator/releases)　·　[反馈问题](https://github.com/threeonesme/GeminiGameTranslator/issues)
+**[下载工作台 ZIP](https://github.com/threeonesme/GeminiGameTranslator/releases/download/v1.6.0/GeminiGameTranslator-v1.6.0.zip)**　·　**[详细教程](./docs/详细教程.md)**　·　[版本记录](https://github.com/threeonesme/GeminiGameTranslator/releases)　·　[反馈问题](https://github.com/threeonesme/GeminiGameTranslator/issues)
 
 **文件格式**　[MTool](./docs/文件格式与回填.md#mtool) · [XUnity](./docs/文件格式与回填.md#xunity) · [漫画分框 TXT](./docs/文件格式与回填.md#漫画分框-txt) · [普通 TXT](./docs/文件格式与回填.md#普通-txt) · [Ren’Py 翻译文件夹](./docs/文件格式与回填.md#renpy)
 

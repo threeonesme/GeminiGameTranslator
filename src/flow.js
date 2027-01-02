@@ -1,7 +1,7 @@
 // Navigation is separate from the document, task handles and review decisions.
 // Only an explicit user action or a completed operation advances the workflow.
 let stage='Source',switching=false,zipTask=false,editingPlan=false;
-let displayedDraft,displayedReview,nextBatchStart=0;
+let displayedDraft,displayedReview,nextBatchStart=0,nextBatchGaps=0;
 const steps=['Source','Send','Check','Audit','Review'];
 const linkedRun=()=>!!(folder||links.some(l=>l.dir));
 const planLocked=()=>!!(linkedRun()||result&&sentCount(job))&&!editingPlan;
@@ -50,6 +50,7 @@ function updateChecks(sent){
   ok?(warnings?'有 '+warnings.toLocaleString()+' 条提醒，不影响下载。可展开“检查明细”核对。':job.comic?'编号与换行标记已通过检查。':'行号和格式已通过检查。下载后请在游戏里确认显示效果。'):
   !result?(manual?'选择翻译后的 output 文件夹，或一次导入所有初译 TXT。':'读取已关联的 output，检查漏行、重复编号和格式错误。'):
   empty?'暂未读到有效译文。请确认 Gemini 已把编号 TXT 写入 output，再重新读取。':
+  nextBatch&&nextBatchGaps?'前 '+nextBatchStart+' 份已收齐 '+(nextBatchStart-nextBatchGaps)+' 份，另有 '+nextBatchGaps+' 份待补。继续用原文件夹复制第 '+batchNumber+' 批指令，最后在“续翻与修复”补齐。':
   nextBatch?'前 '+nextBatchStart+' 份已收齐。分批翻译时，继续用原文件夹，复制第 '+batchNumber+' 批指令即可。':
   parallel&&missing?'还有 '+missing.toLocaleString()+' 行待完成。点击“查看各任务指令”继续分批翻译。若需重新分配，请先停下所有对话。':
   missing?'还有 '+missing.toLocaleString()+' 行缺失或格式无效。若 Gemini 还在翻译，稍后重新读取。已经停下时，可用下方的续翻任务补齐。':

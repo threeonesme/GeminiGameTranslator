@@ -66,7 +66,9 @@ function relayLane(m,id,i,previous=null){
  // A restart must stay inside the original two-batch trial, even after a
  // partial write. A fresh ID changes the receipt namespace, never the scope.
  return {id,jobId:m.info.id,size:previous?.size||m.lanes[i].size||m.size,
-  round:0,phase:'initial',queue:previous?.queue||[]};
+  round:0,phase:'initial',queue:previous?.queue||[],
+  deferred:previous?.deferred||m.run.relay?.lanes?.[i]?.deferred||[],
+  backfill:!!previous?.backfill};
 }
 function relayIssue(lane,group){
  const start=lane.round*lane.size;
@@ -83,8 +85,24 @@ async function relayLaneProgress(m,i,active){
 async function beginRelayLane(m,s,i,active){
  const lane=s.lanes[i],group=m.info.groups[i];
  const data=await relayLaneProgress(m,i,active),merged=finishedTranslationFiles(m.run);
- const scope=lane.queue.length?lane.queue:group.files;
- const missing=scope.filter(f=>!data.seen.has(f)&&!merged.has(f));
+ const completed=new Set([...merged,...data.completed]);
+ // On recovery the original queue is the upper bound, even if all its
+ // entries have been filled in the meantime. Preserve deferred names across
+ // distinct sessions so a broken connection cannot reissue old omissions.
+ const pending=file=>!data.seen.has(file)&&!completed.has(file);
+ let missing;
+ if(lane.queue.length){
+  const deferred=new Set(lane.deferred);
+  missing=lane.queue.filter(file=>pending(file)&&(lane.backfill||!deferred.has(file)));
+  lane.deferred=lane.deferred.filter(pending);
+ }else{
+  const {next,deferred}=translationQueue(m,i,data.seen,completed);
+  // A repair pass can still be paused, stopped or limited to two batches.
+  // Keep holes recorded until a validated file actually appears.
+  lane.backfill=!next.length&&!!deferred.length;
+  missing=lane.backfill?deferred:next;
+  lane.deferred=deferred;
+ }
  lane.queue=s.all?missing:missing.slice(0,2*lane.size);
  if(!lane.queue.length){lane.phase='complete';return}
  relayIssue(lane,group);
@@ -97,12 +115,20 @@ async function advanceRelayLane(m,s,i,active){
   throw Error('本组放行清单已变化。');
  const receipt=await relayRead(dir,p.receipt,8192);
  if(!receipt?.trim())return;
- checkRelayReceipt(p,receipt);
  const data=await relayLaneProgress(m,i,active);
- for(const f of lane.queue.slice(0,lane.round*lane.size))if(!data.completed.has(f))
-  throw Error(f+' 未通过检查。'+(data.errors.get(f)||'尚未写入。'));
+ const omitted=p.files.filter(f=>!data.seen.has(f));
+ checkRelayReceipt(p,receipt,p.files.length-omitted.length);
+ // Only missing *current* outputs can be deferred, never malformed files,
+ // previously validated files since deleted, or files assigned to a peer.
+ const deferred=new Set([...(lane.deferred||[]),...omitted]);
+ for(const f of lane.queue.slice(0,lane.round*lane.size)){
+  if(data.seen.has(f)&&data.completed.has(f))continue;
+  if(!data.seen.has(f)&&deferred.has(f))continue;
+  throw Error(f+' 未通过检查。'+(data.errors.get(f)||'此前已写入的译文丢失。'));
+ }
  for(let k=lane.round*lane.size;k<lane.queue.length;k++)if(data.seen.has(lane.queue[k]))
   throw Error(lane.queue[k]+' 已提前写入，请检查是否有其他对话正在处理。');
+ lane.deferred=[...deferred].filter(f=>!data.seen.has(f)&&!data.completed.has(f));
  relayIssue(lane,m.info.groups[i]);
 }
 async function publishRelayLane(m,lane,i,check){
@@ -135,6 +161,9 @@ async function stopRelayLane(m,lane,i,check){
   throw e;
  }
  await relayPut(dir,'STOP.txt','本次接力已停止。请停止处理，保留全部已写入文件。',check);
+}
+function relayMissing(m,lane){
+ return (lane?.deferred||[]).filter(f=>!m.seen.has(f)&&!m.completed.has(f));
 }
 function relayFault(e){
  return e.name==='NotFoundError'?'本组所需的文件或目录缺失。':e.message||'请检查本组文件。';

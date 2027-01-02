@@ -110,7 +110,7 @@ async function handoffTerms(lane){
   return [];
  }
 }
-async function planLaneCommand(m,index,active,progress,limit,copy){
+async function planLaneCommand(m,index,active,progress,limit,copy,repair=false){
  if(!Number.isInteger(limit)||limit<1||limit>30000)throw Error('每批请输入 1 至 30,000 的整数。');
  const group=m.info.groups[index];
  const check=()=>{if(!active())throw Error('项目或批量已变化，请重新复制。')};
@@ -136,12 +136,20 @@ async function planLaneCommand(m,index,active,progress,limit,copy){
  const missing=group.files.filter(f=>!l.seen.has(f));
  const earlier=await handoffEarlier(m,missing,check);
  check();
+ // A delayed result from the original task takes precedence, including
+ // for a file previously set aside. Never include such rows in a retry.
+ if(earlier.size)for(const name of missing){
+  const rows=handoffRows(m,name);
+  if(rows.every(r=>earlier.has(r.n)))data.completed.add(name);
+ }
+ const queue=translationQueue(m,index,data.seen,data.completed);
+ l.deferred=queue.deferred;
+ l.repair=repair||!queue.next.length&&!!queue.deferred.length;
  let bytes=0;
- for(const name of missing){
+ for(const name of l.repair?queue.deferred:queue.next){
   if(l.files.length>=limit)break;
   check();
   const rows=handoffRows(m,name);
-  if(!rows.length||rows.every(r=>earlier.has(r.n))){data.completed.add(name);continue}
   if(rows.some(r=>earlier.has(r.n))){
    l.issues.push(name+'　此前已补齐部分行，请重读项目后按缺行单独续翻。');continue;
   }
@@ -175,6 +183,7 @@ async function planLaneCommand(m,index,active,progress,limit,copy){
  panelReport(m,data);
  if(!l.files.length)return l;
  l.prompt=handoffPrompt(m,l);
+ if(l.repair)l.prompt+='\n本次仅补漏，严格按上面逐个列出的文件名处理。不要继续其他批次。';
  return l;
 }
 // Recheck just the selected lane at copy time. Other new conversations may

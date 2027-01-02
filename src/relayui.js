@@ -8,7 +8,7 @@ function buildRelayControls(v){
  const hint=make('p','请先做单对话测试。接力期间保持“Gemini 翻译”或“检查与导出”打开。已结束的 Gemini 对话仍需手动补发。');
  const demo=make('a','打开两句小测试 ↗');
  demo.href='./接力试验/单对话测试.html';demo.target='_blank';demo.rel='noopener';hint.append(' ',demo);
- const detail=make('p','接力只在各子任务下另建 relay_… 目录。各组独立维护 output/glossary.tsv，按本组回执继续。每组只开一个写入对话。断线时确认该对话已停止，在对应卡片点“断线接续”，只接着翻译尚未写入的文件。');
+ const detail=make('p','接力只在各子任务下另建 relay_… 目录。各组独立维护 output/glossary.tsv，按本组回执继续。收到停写回执后，本批至少一份通过且只漏写 1–2 份时可继续下一批，漏件单列待补。每组只开一个写入对话。断线时确认该对话已停止，在对应卡片点“断线接续”，只接着翻译尚未写入的文件。');
  const setup=make('div',null,'actions');
  const stopped=monitorToggle('原对话已停写，允许工作台自动放行','relayStopped');
  const limit=make('select',null,'relayLimit');
@@ -86,16 +86,18 @@ function paintRelayLane(m,x,l,i){
  x.relayMode=true;
  const lane=s.version===2?s.lanes[i]:null;
  const done=lane?.phase==='complete',waiting=lane?.phase==='waiting';
+ const missing=relayMissing(m,lane);
  const show=m.relayArmed&&waiting&&!lane.error;
  const stalled=show&&Date.now()-Math.max(l.changed,lane.issuedAt)>=stallInterval;
  x.rangeBox.hidden=true;
  x.copy.hidden=x.details.hidden=x.span.hidden=!show;
  x.copy.disabled=m.busy||reading||writing||reviewBusy;
- x.badge.classList.toggle('alert',!!lane?.error||stalled);
- x.badge.textContent=!lane?'旧接力':done?'已结束':lane.error||stalled?'待检查':!m.relayArmed?'已暂停':waiting?'等回执':'核对中';
+ x.badge.classList.toggle('alert',!!lane?.error||stalled||!!missing.length);
+ x.badge.textContent=!lane?'旧接力':done?missing.length?'待补漏':'已结束':lane.error||stalled?'待检查':!m.relayArmed?'已暂停':waiting?'等回执':'核对中';
  x.time.textContent=!lane?'请先结束旧版接力。':done?'本组接力已结束':lane.error||
   (!m.relayArmed?'恢复前不放行新清单':waiting?'接力第 '+lane.round+' 批 · '+lane.packet.files.length+' 份'+
    (stalled?' · 5 分钟未更新，请检查本组连接。':''):'核对本组清单…');
+ if(missing.length)x.time.textContent+=' · '+missing.length+' 份待补（'+missing.slice(0,2).join('、')+(missing.length>2?' 等':'')+'）';
  x.copy.textContent='复制'+l.group.name+'接力指令';
  const text=show?relayInstruction(lane,l.group,lane.round):'';
  if(x.text.value!==text){x.text.value=text;x.msg.textContent=''}
@@ -127,8 +129,10 @@ function paintRelay(v){
  if(open&&!r.wasOpen||m.relayError)r.box.open=true;
  r.wasOpen=open;
  r.status.hidden=!open;
- r.note.hidden=!m.relayError&&!m.relayMessage;
- r.note.textContent=m.relayError||m.relayMessage||'';
+ const left=s?.phase==='complete'&&s.version===2?s.lanes.reduce((n,l)=>n+relayMissing(m,l).length,0):0;
+ const reminder=left?'本轮接力已结束，仍有 '+left+' 份待补。请读取项目译文，使用补漏指令或续翻任务。':'';
+ r.note.textContent=m.relayError||reminder||m.relayMessage||'';
+ r.note.hidden=!r.note.textContent;
  r.note.classList.toggle('monitorError',!!m.relayError);
  v.instructions.hidden=open;
  if(legacy)r.status.textContent='此项目仍是旧版同步接力。请结束接力并确认各对话停写，再开始独立接力。保留已有译文和术语。';

@@ -97,7 +97,7 @@ function buildMonitor(node,m,command){
   node.append(controls);
   if(!m.review)node.append(buildRelayControls(v));
   v.instructions=make('p',m.review?'每个 Gemini 对话只选自己的任务子文件夹。每份校审材料已附匹配的术语。':
-   '每个 Gemini 对话只选自己的子文件夹，独立维护本组术语。断线或换号时，先确认该组已停写，再复制本组指令。工作台会重新查缺并附上本组译例，其他组可以继续。','muted');
+   '每个对话只选自己的子文件夹，独立维护本组术语。确认本组已停写后复制指令。到批末漏了 1–2 份会先继续下一批，漏件可单独补翻。','muted');
   node.append(v.instructions);
  }
  const grid=make('div',null,command?'laneGrid':'laneGrid compactLanes');
@@ -110,6 +110,7 @@ function buildMonitor(node,m,command){
   x.progress.setAttribute('aria-label',l.group.name+' 进度');
   x.stats=make('small','','laneStats');x.time=make('small','','laneTime');x.invalid=make('small','','laneWarning');
   lane.append(title,x.progress,x.stats,x.time,x.invalid);
+  if(!m.review)buildLaneGaps(v,x,l,i,lane);
   grid.append(lane);v.lanes.push(x);
   if(!command)return;
   const files=l.group.files;
@@ -208,7 +209,9 @@ function paintMonitor(m){
   m.lanes.forEach((l,i)=>{
    const x=v.lanes[i],r=results[i],n=l.group.files.length;
    const done=l.count===n,unavailable=m.unavailable.get(l.group.name);
-   const state=unavailable?'读取失败':done?'已收齐':r.stalled?'未更新':l.invalid.length?'待检查':l.seen?'有进展':'等待输出';
+   const q=m.review?null:translationQueue(m,i);
+   if(q)paintLaneGaps(x,q,m);
+   const state=unavailable?'读取失败':done?'已收齐':q?.deferred.length&&!q.next.length?'待补漏':r.stalled?'未更新':l.invalid.length?'待检查':l.seen?'有进展':'等待输出';
    x.badge.textContent=state;x.badge.classList.toggle('alert',!!unavailable||!done&&(!!l.invalid.length||r.stalled));
    x.progress.value=l.count;
    x.stats.textContent='通过 '+l.count+' / '+n+' 份　·　'+(done?'100%':speedText(r.speed));
@@ -223,7 +226,7 @@ function paintMonitor(m){
    }
    if(v.command){
     if(m.review)setLaneRange(x,l,m);
-    else paintTranslationLane(x,l,m);
+    else paintTranslationLane(x,l,m,q);
    }
   });
   v.message.textContent=m.error||m.notice;
