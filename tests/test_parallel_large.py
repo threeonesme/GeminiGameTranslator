@@ -46,6 +46,7 @@ def main():
         p.click('#readNow')
         wait_until(p, '!reading', timeout=90)
         assert p.evaluate('result.blocked.size===1&&result.found.size===36799')
+        p.fill('#continueBatchSize', '100')
         p.click('#parallelContinue')
         wait_until(p, '!writing&&!reading', timeout=120)
         assert p.evaluate('!!links[0]?.parallel'), p.inner_text('#continueStatus')

@@ -2,7 +2,7 @@
 // Only an explicit user action or a completed operation advances the workflow.
 let stage='Source',switching=false,zipTask=false,editingPlan=false;
 let displayedDraft,displayedReview,nextBatchStart=0;
-const steps=['Source','Send','Check','Review'];
+const steps=['Source','Send','Check','Audit','Review'];
 const linkedRun=()=>!!(folder||links.some(l=>l.dir));
 const planLocked=()=>!!(linkedRun()||result&&sentCount(job))&&!editingPlan;
 
@@ -83,6 +83,12 @@ function updateChecks(sent){
  $('reviewOffer').hidden=!reviewReady()||(!ok&&(!missing||nextBatch)&&!reviewPlan);
  $('offerTitle').textContent=reviewed()?'已合并校审修改':reviewPlan?'已有关联的校审任务':ok?'还想再核对一遍？':'也可以在校审时补齐缺行';
  $('offerHint').textContent=reviewed()?'导出的是合并后的版本。可以回到校审查看建议或恢复初译。':reviewPlan?'继续读取校审结果，确认修改建议。':ok?'让 Gemini 对照原文提出修改建议，你来决定是否接受。':'适合只缺少量译文、准备同时核对全文的情况。';
+ const offerAudit=!!(glossaryTerms.length&&!reviewPlan&&!auditApplied());
+ $('jumpAudit').hidden=!offerAudit;
+ if(offerAudit){
+  $('offerTitle').textContent='先用一个对话审核术语';
+  $('offerHint').textContent=parallelTermsPending()?'各组译完后再读取，一次汇总词表。':'合并各组译名和别名，一键应用后再做双语校审。也可直接校审。';
+ }
  $('jumpReview').textContent=reviewPlan?'继续校审 →':'双语校审 →';
  $('problemList').hidden=!result||!(problems||warnings||result.notices?.length||$('pending').textContent);
  $('problemCount').textContent=problems?'有 '+problems.toLocaleString()+' 项需要处理':warnings?warnings.toLocaleString()+' 条提醒':'续翻记录';
@@ -101,7 +107,7 @@ function syncFlow(){
  const sent=sentCount(job),hasTask=linkedRun()||zipTask||!!current?.seed,locked=planLocked();
  const busy=reading||writing||reviewBusy;
  syncVolumes(busy);
- const available=[true,!!sent&&hasTask,!!job,reviewReady()];
+ const available=[true,!!sent&&hasTask,!!job,reviewReady(),reviewReady()];
  if(!available[steps.indexOf(stage)])stage=job?'Check':'Source';
  $('startPanel').hidden=!!current&&!switching;
  $('switchProject').hidden=!current;
@@ -117,7 +123,7 @@ function syncFlow(){
  $('previewPanel').hidden=!job?.rows.length;
  $('previewTitle').textContent=result?'原文与译文对照':'预览待译分片';
  const decided=reviewReport?.completed&&!reviewReport.errors.length&&!reviewReport.missing.length&&reviewReport.changes.length===reviewRecord.choices.size;
- const complete=[!!job,!!result?.ok&&!!sent,!!result?.ok,decided&&(reviewed()||![...reviewRecord.choices.values()].some(c=>c.action==='accept'))];
+ const complete=[!!job,!!result?.ok&&!!sent,!!result?.ok,!!auditApplied(),decided&&(reviewed()||![...reviewRecord.choices.values()].some(c=>c.action==='accept'))];
  steps.forEach((key,i)=>{
   const btn=$('step'+key),active=stage===key;
   btn.disabled=!available[i]||busy&&!active;
@@ -168,8 +174,9 @@ function syncFlow(){
  $('toImport').classList.toggle('main',copied);
  $('copy').classList.toggle('main',!copied);
  $('toImport').hidden=!$('pull').hidden;
- $('returnNote').textContent=parallel?'一次读取所有任务的译文和术语表，按原编号合并。中途也能检查进度。':$('pull').hidden?'翻译完成后，手动导入 output 中的 TXT。':'等 Gemini 写入 output 后再读取。中途停下也可以先检查进度。';
+ $('returnNote').textContent=parallel?'各组独立维护术语。中途只检查译文，全部写完后再读取，统一汇总词表。':$('pull').hidden?'翻译完成后，手动导入 output 中的 TXT。':'等 Gemini 写入 output 后再读取。中途停下也可以先检查进度。';
  updateChecks(sent);
+ syncAudit(busy);
  if(displayedReview!==reviewPlan){
   displayedReview=reviewPlan;
   $('setupOptions').open=!reviewPlan;

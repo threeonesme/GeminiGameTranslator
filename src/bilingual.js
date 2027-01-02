@@ -49,7 +49,7 @@ function syncReview(){
  const open=ready&&reviewPlan,report=open&&reviewReport;
  const mode=$('reviewMode').value;
  const gaps=ready?job.rows.length-reviewDraft.found.size:0;
- const canCreate=ready&&(!gaps||$('reviewGaps').checked);
+ const canCreate=ready&&!currentRelay()&&(!gaps||$('reviewGaps').checked);
  const aliases=ready?aliasReport():null;
  const agreed=ready?agreedTerms(glossaryTerms,[],aliases):[];
  if(aliases)pendingAliasCount=aliases.pending.size;
@@ -59,7 +59,7 @@ function syncReview(){
  const usableTerms=ready?cleanProjectTerms(job,agreed).length:0;
  $('coverageScan').disabled=busy||!ready||!usableTerms;
  $('coverageNote').textContent=usableTerms?'用初译检查译名，结果仅供核对。':'读取初译并采用术语后可检查。';
- $('termRead').disabled=!folder||busy;
+ $('termRead').disabled=!folder||busy||parallelTermsPending();
  $('termExtract').disabled=!ready||busy;
  const regular=aliases?[...conflictSources()].filter(s=>!aliases.marked.has(s)).length:0;
  $('reviewConflict').hidden=!ready||(!regular&&!pendingAliasCount);
@@ -71,6 +71,7 @@ function syncReview(){
  $('gapParts').hidden=!gaps;
  $('gapText').textContent='确认初译已停止，在第二轮同步补译 '+gaps.toLocaleString()+' 条缺失或格式无效的正文。本地保护项已跳过。';
  $('reviewHint').textContent=!ready?'请先在“检查与导出”中读取项目译文。':(linked?.parent?'会在原项目旁新建校审目录。':'请选择“游戏任务”作为校审目录的存放位置。')+' 将使用 '+usableTerms+' 条术语。每份 JSON 附匹配项，任务根目录另附完整可用术语表 glossary.tsv。'+(usableTerms<agreed.length?' 已跳过含网址或署名的术语。':'')+(open?' 重新生成将切换到新一轮校审。':'');
+ if(currentRelay())$('reviewHint').textContent='请先在并行面板结束接力，确认各组停写后重新读取译文。';
  $('parallelReview').disabled=$('createReview').disabled=$('reviewZip').disabled=!canCreate||busy;
  $('reviewWorkers').disabled=$('reviewBatchSize').disabled=busy;
  $('readReview').disabled=busy||!open||!reviewDir;

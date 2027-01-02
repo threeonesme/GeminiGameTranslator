@@ -85,7 +85,7 @@ function parallelTaskTexts(task,info,inputs){
    }
   }
   header.splice(1,0,group.name+' · 只处理本目录清单中的 '+subset.length+' 份文件。若本轮指令指定范围，仅处理该范围内的清单，保存后停止，等待下一轮。编号可能从中间开始或跳号，不补造其他分片，不访问上级或相邻目录。'+
-   (review?'优先参考每份 JSON 内的 terms。遇到人名异写或漏词时，按需查阅本子任务根目录的 glossary.tsv。术语表只读，不要修改。保持各份的原始 part 和 checked。':'output/glossary.tsv 是本任务独立的术语表。沿用已有译名，新词仅追加到本表。'));
+   (review?'优先参考每份 JSON 内的 terms。遇到人名异写或漏词时，按需查阅本子任务根目录的 glossary.tsv。术语表只读，不要修改。保持各份的原始 part 和 checked。':'只维护本组 output/glossary.tsv，沿用已有译名，新词仅追加到本表。无需等待其他组或同步词表。断开后先检查已写文件，跳过已有译文，存疑的文件只报告不覆盖。'));
   return [...header,lines[start],...subset,''].join('\r\n');
  });
 }

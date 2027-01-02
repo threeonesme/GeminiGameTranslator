@@ -185,7 +185,7 @@ async function mergeTermSources(sources,ticket){
  const warning=(skipped?' 已跳过 '+skipped+' 行。':'')+warnings.slice(0,3).join(' ');
  if(!loaded){
   $('termMsg').textContent=warning||'项目没有 glossary.tsv，可从现有初译提取候选，或直接生成无术语表的校审。';
-  return;
+  return {loaded,warning};
  }
  // Make decisions against the latest local state, including edits made while
  // directories were being read. Shared seed rows only enter the merge once.
@@ -207,6 +207,7 @@ async function mergeTermSources(sources,ticket){
  const info='已读取 '+loaded+' 份术语表，新增 '+(glossaryTerms.length-before)+' 条，冲突 '+termConflicts.length+' 条。'+extra+warning;
  if(updated)await termsChanged(info);
  else{$('termMsg').textContent=info;renderTerms()}
+ return {loaded,warning};
 }
 // A revision has an explicit project and a complete list of known old values.
 // Validate the entire file before changing anything. Plain TSVs remain additive.
@@ -268,6 +269,7 @@ function applyGlossaryRevision(text){
 }
 function undoTermRevision(){
  if(!revisionUndo||reading||writing||reviewBusy||revisionUndo.after!==JSON.stringify(termState()))return;
+ if(revisionUndo.audit)return undoAudit();
  const {before,candidates}=revisionUndo;
  loadTerms(JSON.parse(before));termCandidates=candidates;
  return termsChanged('已撤销本次校订，恢复导入前的术语及冲突选择。');
@@ -286,12 +288,10 @@ async function syncOutputTerms(dir,ticket){
  if(dir)await mergeTermSources([{dir,label:'初译'}],ticket);
 }
 async function syncProjectTerms(ticket){
- try{
-  const sources=await translationTermSources();
-  if(ticket===cycle)await mergeTermSources(sources,ticket);
- }catch(e){
-  if(ticket===cycle)$('termMsg').textContent='术语表未更新，已保留本机版本。'+e.message;
- }
+ if(reading||writing||reviewBusy)return;
+ reading=true;syncReview();
+ try{await collectFinishedTerms(ticket)}
+ finally{reading=false;syncReview()}
 }
 $('termTab').onchange=$('termQuery').oninput=()=>{termPage=0;renderTerms()};
 $('undoTermRevision').onclick=undoTermRevision;

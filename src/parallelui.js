@@ -34,14 +34,10 @@ function lockMonitor(v,busy){
  if(v.apply)v.apply.disabled=locked||relayOpen(v.m);
  if(v.command&&!v.m.review)v.lanes.forEach((x,i)=>{
   const l=v.m.lanes[i];
+  x.limitBox.hidden=relayOpen(v.m);
+  x.amount.disabled=locked||x.limitBox.hidden;
   x.copy.disabled=locked||(!relayOpen(v.m)&&l.gap===l.group.files.length);
  });
- if(v.sync){
-  v.confirm.disabled=locked;
-  v.sync.disabled=locked||!v.confirm.checked;
-  v.conflicts.hidden=!termConflicts.length;
- }
- if(v.relay)v.relay.conflicts.hidden=!termConflicts.length;
 }
 function renderParallelPanel(node,info,command,completed){
  node.hidden=!info;
@@ -97,11 +93,11 @@ function buildMonitor(node,m,command){
   v.apply.onclick=()=>{
    if(v.amount.reportValidity()&&!m.busy)changePanelSize(m,v.amount.value);
   };
-  controls.append(label,v.apply,make('small',m.review?'仅调整后续校审指令。':'每组按清单取接下来的文件，跳过已有译文。'));
+  controls.append(label,v.apply,make('small',m.review?'仅调整后续校审指令。':'应用批量会统一设置各组，也可在卡片上单独调整。'));
   node.append(controls);
   if(!m.review)node.append(buildRelayControls(v));
   v.instructions=make('p',m.review?'每个 Gemini 对话只选自己的任务子文件夹。每份校审材料已附匹配的术语。':
-   '等该组停写后再复制。每次都会重新查缺、同步本组术语并附上近期译例。换账号也用同一个按钮。','muted');
+   '每个 Gemini 对话只选自己的子文件夹，独立维护本组术语。断线或换号时，先确认该组已停写，再复制本组指令。工作台会重新查缺并附上本组译例，其他组可以继续。','muted');
   node.append(v.instructions);
  }
  const grid=make('div',null,command?'laneGrid':'laneGrid compactLanes');
@@ -150,28 +146,18 @@ function buildMonitor(node,m,command){
   if(m.review)x.copy.onclick=x.copyExisting;
   else{
    lane.classList.add('translationCard');
+   x.limitBox=make('label','本组每批 ','laneLimit');
+   x.amount=make('input','','laneAmount');
+   Object.assign(x.amount,{type:'number',min:'1',max:'30000',required:true,value:l.size});
+   x.amount.setAttribute('aria-label',l.group.name+' 每批份数');
+   x.limitBox.append(x.amount,' 份');
    x.issues=make('div',null,'laneIssues');x.issues.hidden=true;
    details.append(x.issues);
    configureTranslationLane(v,x,l,i);
   }
   if(m.review)lane.append(x.rangeBox,x.span,x.copy,x.msg,details);
-  else lane.append(x.msg,x.rangeBox,x.span,x.copy,details);
+  else lane.append(x.msg,x.rangeBox,x.span,x.limitBox,x.copy,details);
  });
- if(!m.review){
-  v.round=make('details',null,'roundPanel');
-  v.hint=make('summary');v.note=make('p');
-  const stop=monitorToggle('各对话已停止写入','roundStopped');
-  v.confirm=stop.input;
-  v.confirm.onchange=()=>lockMonitor(v,reading||writing||reviewBusy);
-  v.sync=make('button','同步无冲突术语','roundSync');
-  v.sync.onclick=()=>syncMonitorRound(m,v.confirm);
-  v.conflicts=make('button','核对译名冲突','checkTerms');
-  v.conflicts.onclick=()=>$('reviewResolveTerms').click();
-  v.syncActions=make('div',null,'actions');
-  v.syncActions.append(v.conflicts,stop.box,v.sync);
-  v.round.append(v.hint,v.note,v.syncActions);
-  node.append(v.round);
- }
  v.message=make('p','','monitorMessage');v.message.setAttribute('role','status');node.append(v.message);
  return v;
 }
@@ -209,39 +195,37 @@ function paintMonitor(m){
   v.sum.textContent=m.completed.size.toLocaleString()+' / '+m.total.toLocaleString()+' 份';
   v.left.textContent=(m.total-m.written).toLocaleString()+' 份';
   v.speed.textContent=speedText(speed);
-  v.eta.textContent=m.completed.size===m.total?'已完成':eta?'约 '+etaText(eta):anyStall?'请检查':m.invalid&&!running.length?'待修复':'统计中';
+  v.eta.textContent=m.unavailable.size?'请检查':m.completed.size===m.total?'已完成':eta?'约 '+etaText(eta):anyStall?'请检查':m.invalid&&!running.length?'待修复':'统计中';
   v.status.textContent=(m.busy?'正在核对…':m.checked?'上次检查 '+monitorClock(m.checked):'等待首次检查')+
+   (m.unavailable.size?'　·　'+m.unavailable.size+' 组未能更新，保留上次进度。':'')+
    (m.errors.size?'　·　'+m.errors.size+' 份异常':'')+
    (m.errors.size>m.invalid?'　·　有清单外文件，请检查目录。':'')+
-   (m.changed?'　·　新结果尚未合并，请点“'+(m.review?'读取校审结果':'读取项目译文')+'”。':'　·　只读检查进度，速度按本页近期通过的文件估算。');
+   (m.changed?(m.review?'　·　新结果尚未合并，请点“读取校审结果”。':
+    relayOpen(m)?'　·　全部翻译完成后，结束接力并读取项目译文。':'　·　各组独立翻译，全部完成后点“读取项目译文”汇总术语。'):'　·　只读检查进度，速度按本页近期通过的文件估算。');
   if(v.amount&&document.activeElement!==v.amount&&v.amount.dataset.size!==String(m.size)){
    v.amount.value=m.size;v.amount.dataset.size=m.size;
   }
   m.lanes.forEach((l,i)=>{
    const x=v.lanes[i],r=results[i],n=l.group.files.length;
-   const done=l.count===n;
-   const state=done?'已收齐':l.invalid.length?'待检查':r.stalled?'未更新':l.seen?'有进展':'等待输出';
-   x.badge.textContent=state;x.badge.classList.toggle('alert',!done&&(!!l.invalid.length||r.stalled));
+   const done=l.count===n,unavailable=m.unavailable.get(l.group.name);
+   const state=unavailable?'读取失败':done?'已收齐':r.stalled?'未更新':l.invalid.length?'待检查':l.seen?'有进展':'等待输出';
+   x.badge.textContent=state;x.badge.classList.toggle('alert',!!unavailable||!done&&(!!l.invalid.length||r.stalled));
    x.progress.value=l.count;
    x.stats.textContent='通过 '+l.count+' / '+n+' 份　·　'+(done?'100%':speedText(r.speed));
-   x.time.textContent=done?'已全部通过':l.gap===n?'已有输出，异常另行修复':r.stalled?'5 分钟未新增，请查看 Gemini':r.minutes?'剩余约 '+etaText(r.minutes):'还差 '+(n-l.count)+' 份';
+   x.time.textContent=unavailable?'请检查本组文件夹后刷新。'+unavailable:done?'已全部通过':l.gap===n?'已有输出，异常另行修复':r.stalled?
+    (m.review?'5 分钟未新增，请查看 Gemini':relayOpen(m)?'5 分钟未新增，请检查本组接力。':'5 分钟未新增。若已断线，确认本组停写后复制接续指令。'):
+    r.minutes?'剩余约 '+etaText(r.minutes):'未写入 '+(n-l.seen)+' 份';
    x.invalid.hidden=!l.invalid.length;
    if(l.invalid.length){
     const bad=l.invalid[0];
     x.invalid.textContent=bad+(l.invalid.length>1?' 等 '+l.invalid.length+' 份':'')+' · '+(m.errors.get(bad)||'未通过检查')+'。'+
-     (m.review?'核对后重读。':'停写后仍有问题可单独续翻。');
+     (m.review?'核对后重读。':'已保留，不重复分配。停写后仍有问题可单独续翻。');
    }
    if(v.command){
     if(m.review)setLaneRange(x,l,m);
     else paintTranslationLane(x,l,m);
    }
   });
-  if(v.round){
-   const pending=conflictSources().size;
-   v.hint.textContent='更多术语选项'+(pending?' · '+pending+' 个原词留待校审前核对':'');
-   v.note.textContent='复制时只更新所选组，其他组可以继续翻译。若要一次同步所有组，请等所有对话停写。';
-   v.syncActions.hidden=!linked||manualRead||!!retryFailure;
-  }
   v.message.textContent=m.error||m.notice;
   v.message.hidden=!v.message.textContent;
   v.message.classList.toggle('monitorError',!!m.error);

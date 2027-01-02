@@ -19,6 +19,7 @@
 !/docs/glossary.png
 !/docs/term-coverage.png
 !/docs/alias-management.png
+!/docs/term-audit.png
 !/docs/format-xunity.png
 !/docs/format-comic.png
 !/docs/format-txt.png
@@ -118,6 +119,10 @@
 !/src/roles.js
 !/src/terms.js
 !/src/termsync.js
+!/src/termaudit.js
+!/src/auditui.js
+!/src/termaudit.html
+!/src/termaudit.css
 !/src/txaudit.js
 !/src/txfilter.js
 !/src/txkv.js

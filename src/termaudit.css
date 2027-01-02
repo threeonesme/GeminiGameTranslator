@@ -1,0 +1,15 @@
+#auditPanel p{margin:.45em 0 .85em;overflow-wrap:anywhere}
+#auditStats{background:#eff7f5;padding:17px 0;border-radius:12px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:#47655e}
+#auditStats div+div{border-left:1px solid #ccdfdb}
+#auditStats strong{display:block;color:#126859;font-size:1.45em}
+.auditStep{border-top:1px solid #dbe7e5;padding:18px 0 10px}
+#auditPanel h3{margin:0}
+#auditPanel textarea,#auditProgress{width:100%}
+#auditMsg{color:#126859}
+#auditMsg.bad{color:#a44615}
+#auditList article{display:grid;gap:6px 16px;grid-template-columns:1fr 2fr 1.6fr;align-items:baseline;padding:13px;border-top:1px solid #e1eae8;overflow-wrap:anywhere}
+#auditList article:nth-child(odd){background:#f6faf9}
+#auditList strong{color:#136859}
+#auditList small{grid-column:2/-1;color:#506675;font-size:.92em}
+#auditFinish{border-top:1px solid #dbe7e5;padding-top:17px}
+@media(max-width:670px){#auditList article{display:block}#auditList article>*{display:block}#auditStats span{font-size:.85em}}

@@ -54,7 +54,7 @@ async function createRun(retry,parallelMode=false){
   const parent=await taskParent(retry);
   if(plan!==job||retry&&result!==previous)return;
   if(automatic){
-   message.textContent='正在重新检查初译、历次续翻和术语表…';
+   message.textContent='正在重新检查初译和历次续翻…';
    await scanOutputs(null,false,true);
    if(plan!==job||!result||manualRead)return;
    selected=new Set();
@@ -317,10 +317,11 @@ async function scanOutputs(manualFiles=null,reuseManual=false,forSplit=false){
    const parsed=await readDraft(plan,streams,ticket,allowed);
    patches.push({parsed,allowed,missingOnly:!!l.parallel});
   }
-  if(ticket===cycle&&!manualRead&&folder)await syncProjectTerms(ticket);
+  const combined=patches.length?combineResults(plan,base,patches):base;
+  if(ticket===cycle&&!manualRead&&folder&&!forSplit)await collectFinishedTerms(ticket,combined);
   if(ticket!==cycle)return;
   baseResult=base;
-  displayResult(patches.length?combineResults(plan,base,patches):base);
+  displayResult(combined);
   await restoreBilingual();
  }catch(e){
   if(ticket===cycle){

@@ -62,6 +62,7 @@ def main():
           const readOnly=handoffPrompt({info},{...lane,readOnlyGlossary:true});
           const relay=relayInstruction({id:'0123456789abcdef',jobId:job.id},{name},1);
           return commands.includes(aliasGuide)&&commands.includes('未要求维护时不写术语表')
+             &&text.includes('本组独立维护')&&text.includes('连接中断')&&text.includes('严禁覆盖')
              &&text.includes(aliasGuide)&&!locked.includes(aliasGuide)&&locked.includes('不写入')
              &&!readOnly.includes(aliasGuide)&&readOnly.includes('只读')
              &&[text,relay].every(t=>t.includes('别名 · 本名原文')&&t.includes('同姓'));

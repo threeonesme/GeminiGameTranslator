@@ -91,6 +91,7 @@ progress::-moz-progress-bar{background:#118267}
 button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #14806c;outline-offset:3px}
 @@REVIEW_CSS@@
 @@FLOW_CSS@@
+@@AUDIT_CSS@@
 </style></head>
 <body>
 <header class="appBar"><div class="wrap flex">
@@ -105,7 +106,8 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <button id="stepSource" title="选择文件，自动筛选和切分" aria-controls="sourcePanel" aria-current="step"><i>1</i>准备原文</button><span></span>
 <button id="stepSend" title="创建项目或下载 ZIP 后，在这里复制指令" aria-controls="sendPanel" disabled><i>2</i>Gemini 翻译</button><span></span>
 <button id="stepCheck" title="切分原文后，可以在这里读取译文" aria-controls="checkPanel" disabled><i>3</i>检查与导出</button><span class="optional"></span>
-<button id="stepReview" title="读到有效译文后，可选第二轮校审" aria-controls="bilingual" disabled><i>4</i>双语校审<small>可选</small></button>
+<button id="stepAudit" title="汇总译名与别名，交给一个 Gemini 对话集中审核" aria-controls="auditPanel" disabled><i>4</i>术语审核</button><span class="optional"></span>
+<button id="stepReview" title="读到有效译文后，可选第二轮校审" aria-controls="bilingual" disabled><i>5</i>双语校审</button>
 </nav>
 <div id="startPanel">
 <section class="card starter">
@@ -176,7 +178,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 </div>
 <div id="buildActions" hidden>
 <p id="folderTip">选择“游戏任务”等存放位置，工作台会自动新建文件夹。每个子任务需单独打开一个 Gemini 对话。</p>
-<div class="actions"><div class="actions parallelControls" id="parallelSetup"><label>并行数 <input id="workers" type="number" required min="1" max="15" value="3"></label><label>每批 <input id="startBatchSize" type="number" required min="1" max="30000" value="100"> 份</label><button id="parallelStart" class="main">创建并行项目</button></div>
+<div class="actions"><div class="actions parallelControls" id="parallelSetup"><label>并行数 <input id="workers" type="number" required min="1" max="15" value="3"></label><label>每批 <input id="startBatchSize" type="number" required min="1" max="30000" value="20"> 份</label><button id="parallelStart" class="main">创建并行项目</button></div>
 <button id="folder">创建翻译项目（单对话）</button><button id="unityLink" hidden>关联已有任务</button><button id="pack">下载任务包 ZIP</button><button class="quiet" id="jumpOutput" data-go="Check">导入已有结果 →</button></div>
 </div>
 <div class="actions" id="alreadyBuilt" hidden><button class="main" id="backToTask" data-go="Send">查看翻译指令</button><button id="backToCheck" data-go="Check">检查与导出 →</button></div>
@@ -279,7 +281,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <div id="checkLanes" hidden></div>
 <div class="actions" id="termWarning" hidden><span id="termWarningText"></span><button id="jumpConflicts">核对译名冲突</button></div>
 <div id="continueBox" hidden>
-<div class="flex"><h3>剩余内容分给多个对话</h3><div class="actions parallelControls"><label>并行数 <input id="continueWorkers" type="number" min="1" max="15" required value="3"></label><label>每批 <input id="continueBatchSize" type="number" required min="1" max="30000" value="100"> 份</label><button class="main" id="parallelContinue">并行续翻剩余</button></div></div>
+<div class="flex"><h3>剩余内容分给多个对话</h3><div class="actions parallelControls"><label>并行数 <input id="continueWorkers" type="number" min="1" max="15" required value="3"></label><label>每批 <input id="continueBatchSize" type="number" required min="1" max="30000" value="20"> 份</label><button class="main" id="parallelContinue">并行续翻剩余</button></div></div>
 <p class="muted">先停下原任务，再点击生成。会重读所有已关联目录，只分配缺失或格式无效的行。已通过检查的行继续保留，原文件不变。</p>
 <div id="continueStatus" role="status"></div><progress id="continueProgress" hidden aria-label="并行续翻写入进度" max="1" value="0"></progress>
 </div>
@@ -303,7 +305,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <div id="attached" class="muted"></div><div id="retryStatus" role="status"></div>
 </div>
 </details>
-<div id="reviewOffer" class="flex" hidden><div><h3 id="offerTitle">还想再核对一遍？</h3><p id="offerHint">让 Gemini 对照原文提出修改建议，你来决定是否接受。</p></div><button id="jumpReview" data-go="Review">双语校审 →</button></div>
+<div id="reviewOffer" class="flex" hidden><div><h3 id="offerTitle">还想再核对一遍？</h3><p id="offerHint">让 Gemini 对照原文提出修改建议，你来决定是否接受。</p></div><div class="actions"><button id="jumpAudit" class="main" data-go="Audit">术语审核 →</button><button id="jumpReview" data-go="Review">双语校审 →</button></div></div>
 <details id="manualOptions" class="fold"><summary>手动导入译文 <small>output 文件夹、TXT 或粘贴回复</small></summary>
 <div class="actions"><button id="chooseOutput">手动选择 output</button>
 <button id="load">选择全部译文 TXT</button><input type="file" accept=".txt,text/plain" multiple hidden id="results"></div>
@@ -311,14 +313,15 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <details><summary>也可以粘贴带编号的回复</summary>
 <textarea id="paste" rows="6" aria-label="带编号的回复" placeholder="可按任意顺序粘贴多份译文，保留原来的行号与方括号标识。"></textarea><button id="validate">核对粘贴内容</button></details></details>
 </section>
+@@AUDIT@@
 @@REVIEW@@
 <aside id="tools" hidden aria-label="项目工具">
 <details id="termsPanel">
 <summary>项目术语表　<span id="termCount">0 条</span></summary>
 <div class="termPad">
-<p class="muted">读取项目译文时自动收集新词。译名有分歧的原词会保留在“译名冲突”中，校审前再核对。导出和新任务只使用无冲突译名。</p>
+<p class="muted">并行翻译期间各组独立记词，全部写完后读取项目译文统一汇总。可在第 4 步交给一个 Gemini 对话集中审核，也可在这里手动调整。</p>
 <div class="actions">
-<button id="termRead">同步项目术语</button><button id="termImport">导入 TSV</button><input type="file" accept=".tsv,.txt" hidden id="termFile">
+<button id="termRead">汇总项目术语</button><button id="termImport">导入 TSV</button><input type="file" accept=".tsv,.txt" hidden id="termFile">
 <button id="termDownload">导出术语表</button><button id="termExtract">从初译提取候选</button>
 <button id="undoTermRevision" hidden>撤销本次校订</button>
 </div>
@@ -354,20 +357,21 @@ button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visi
 <div class="flex"><h2 id="helpTitle">使用帮助</h2><button class="quiet" id="closeHelp" autofocus>关闭 ×</button></div>
 <h3>第一次翻译</h3><p>选择原文并创建项目。并行项目中，每个 Gemini 对话只选对应的“任务01”等子目录。单对话项目直接选“翻译_…”目录。复制指令并发送，完成后回来读取项目译文，检查通过就能下载。</p>
 <h3>下次接着做</h3><p>同一浏览器打开“最近项目”，或选择含 TASK.txt 的项目文件夹。旧版选含“本地合并页.html”的外层目录。没有记录时先打开备份，或用相同原文和设置重新切分。</p>
-<h3>续翻和校审怎么选？</h3>
+<h3>续翻、术语审核和校审怎么选？</h3>
 <p><b>中途停了、漏行或标记损坏</b>　先读取项目译文，在“检查与导出”展开“续翻与修复”，只重翻选中的行。完成后再读一次，工作台会合并已关联的目录。</p>
+<p><b>先统一译名</b>　初译结束后用“术语审核”汇总各组词表。生成独立任务，交给一个新对话，读回并应用审核结果。不改初译文件。</p>
 <p><b>想改进措辞、统一人名</b>　进入“双语校审”，默认全面核对。校审结果会列出前后对比和理由，接受后还要点击合并。</p>
 <h3>换账号或开新对话怎么继续？</h3>
 <p>等要接手的那一组停写。进入“Gemini 翻译”，设置每批份数，直接点对应卡片的“复制任务指令”。换号后在新对话中选择该组原来的子文件夹，粘贴并发送。其他组可继续工作。若正在自动接力，请先结束接力。</p>
 <h3>能自动接着翻下一批吗？</h3>
 <p>可在并行翻译页展开“自动接力试验”。先用单对话测试验证 Gemini 能否等待新文件。工作台只在本机分发清单，无法唤醒已结束的 Gemini 对话。接力时保持页面打开，先暂停普通任务，再给每个对话发一次对应的接力指令。</p>
 <h3>每批结束后怎么做？</h3>
-<p>工作台每 30 秒只读检查进度。每次复制都会从本组清单中选取下一批缺失文件，并附带近期译例。无冲突的术语会在备份后同步到本组，存在分歧的译名留到校审前核对。已有同名译文即使有格式错误也会跳过，最后可按缺行另建续翻。</p>
+<p>工作台每 30 秒只读检查进度。每次复制都会从本组清单中选取下一批缺失文件，并附带近期译例。只使用本组术语表。某一组断线时，先确认旧对话已停写，再复制该组接续指令，其他组不必等待。已有同名译文即使有格式错误也会跳过，最后可按缺行另建续翻。</p>
 <h3>其他工具有什么用？</h3>
 <p><b>多个对话</b>　选 1 到 15 个任务，分片不足时自动减少。若已在翻译，先停下并读取项目译文，在“检查与导出”点“并行续翻剩余”。每个对话只选自己的任务子文件夹，用对应指令。统一读回时保留原编号，无需移动文件。</p>
-<p><b>术语表</b>　每个任务从同一份已采用的术语开始，之后各记新词。读取项目译文时统一去重，译名冲突可逐条选择。建议先统一译名，再创建全面校审。并行校审也按子文件夹分配，读回后统一处理建议。</p>
+<p><b>术语表</b>　每个任务从同一份已采用的术语开始，之后各记新词。全部停写后点“读取项目译文”统一去重。进入“术语审核”，用一个新对话审核候选译名和别名。检查修改理由，一键应用后创建双语校审。并行校审也按子文件夹分配，读回后统一处理建议。</p>
 <p><b>ZIP 和备份</b>　浏览器不支持文件夹时，下载并解压 ZIP，翻译后手动导入 TXT。原文和设置请另外备份，不要把备份交给 Gemini。</p>
-<p><b>大文件</b>　每批数量指每个对话处理的分片数，默认 100 份。修改只影响接下来复制的指令，已经发出的指令不变。每批选相同的文件夹，完成后换下一批并重新复制指令。</p>
+<p><b>大文件</b>　每批数量指每个对话处理的分片数，新建并行翻译默认 20 份。修改只影响接下来复制的指令，已经发出的指令不变。每批选相同的文件夹，完成后换下一批并重新复制指令。</p>
 <details><summary>支持的格式和限制</summary><p class="muted">单层 JSON 支持 512 MiB、最多 200 万条待译，超过 64 MiB 或 50 万原键自动分卷。按完整键值对切分，每卷独立筛选和保留前文。单条过长时需先整理原文。其他原文和旧译文件上限 64 MiB。Ren’Py 仅支持单一语言翻译目录内的 UTF-8 .rpy，最多 10,000 个脚本，合计不超过 64 MiB。只处理带原文注释的标准对白及 old/new，复杂语句保留原样。其他文件支持 UTF-8（可带 BOM）与带 BOM 的 UTF-16 LE / BE。AiNiee 范围采用 UTF-8、四格缩进及 Windows 换行，其他模式按原编码输出。TXT 保留换行、缩进、行尾空白及空行。MTool 完整 JSON 保留原键、顺序和外层排版。两种格式均保护常见占位符、标签、转义码及可识别的外层引号。不处理压缩包、游戏工程或字幕时间轴。残留假名、标点单独成行、数字变化等会提示复核。关闭前请下载译文，重新打开后需使用同一份原文和相同的筛选设置。</p></details>
 </dialog>
 <script id="seed" type="application/json">@@SEED@@</script>

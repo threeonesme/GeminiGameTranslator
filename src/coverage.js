@@ -96,6 +96,13 @@ function mergeCoverage(bySource,stats){
   if(row.priority>prev.priority){prev.priority=row.priority;prev.example=row.example}
  }
 }
+async function savedTermCoverage(s,slot,terms,active){
+ const index=slot.index,key=[s.book.id,index];
+ const [draft,blob]=await Promise.all([volumeGet('drafts',key),volumeGet('originals',key)]);
+ if(!active())return;
+ if(!draft?.result?.masked||!blob||draft.state.id!==slot.id)throw Error('第 '+index+' 卷快照缺失或不匹配，请重新打开核对。');
+ return reviewWorker({coverage:{index,blob,state:draft.state},terms,base:{masked:draft.result.masked}});
+}
 function scanCoverage(){
  if(coverageData&&$('coverageReport').hidden){
   $('coverageReport').hidden=false;$('coverageScan').textContent='重新检查术语';return;
@@ -117,12 +124,8 @@ function scanCoverage(){
   // Keep at most one extra draft in memory. Never open the saved task
   // folders or switch the active book just to collect statistics.
   for(const slot of slots){
-   const index=slot.index,key=[s.book.id,index];
-   $('reviewMsg').textContent='正在检查第 '+index+' 卷的快照，已完成 '+done+' / '+total+' 卷…';
-   const [draft,blob]=await Promise.all([volumeGet('drafts',key),volumeGet('originals',key)]);
-   if(!active())return;
-   if(!draft?.result?.masked||!blob||draft.state.id!==slot.id)throw Error('第 '+index+' 卷快照缺失或不匹配，请重新打开核对。');
-   const data=await reviewWorker({coverage:{index,blob,state:draft.state},terms,base:{masked:draft.result.masked}});
+   $('reviewMsg').textContent='正在检查第 '+slot.index+' 卷的快照，已完成 '+done+' / '+total+' 卷…';
+   const data=await savedTermCoverage(s,slot,terms,active);
    if(!active())return;
    collect(data);
   }

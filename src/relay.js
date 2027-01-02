@@ -53,135 +53,162 @@ async function persistRelay(m){
  // background writer until the user explicitly chooses to resume.
  const active=linked;
  try{
-  await library('put',{...active,links:links.filter(l=>l.dir)});
+  const data={...active,links:links.filter(l=>l.dir)};
+  if(active.volumeRef)await writeVolumeTask(active,data);
+  else await library('put',data);
  }catch{throw Error('无法保存接力进度，请检查浏览器存储空间。')}
  if(active!==linked||!monitorActive(m))throw Error('项目已切换。');
 }
-function relayPlan(m,s,round,prepared){
- const offset=(round-1)*s.size;
- const packets=m.info.groups.map((g,i)=>{
-  const queue=s.queues[i];
-  if(!queue.length||round>1&&offset-s.size>=queue.length)return null;
-  const files=round>s.limit?[]:queue.slice(offset,offset+s.size);
-  return makeRelayPacket(s,g,round,files,!files.length);
- });
- return {...s,round,packets,phase:'publishing',terms:prepared.count,termSnapshot:prepared.snapshot,issuedAt:Date.now()};
+// Each lane owns one independent queue. A fresh session ID on recovery
+// prevents a delayed receipt from unlocking a replacement worker.
+function relayId(){return crypto.randomUUID().replaceAll('-','').slice(0,16)}
+function relayLane(m,id,i,previous=null){
+ // A restart must stay inside the original two-batch trial, even after a
+ // partial write. A fresh ID changes the receipt namespace, never the scope.
+ return {id,jobId:m.info.id,size:previous?.size||m.lanes[i].size||m.size,
+  round:0,phase:'initial',queue:previous?.queue||[]};
 }
-async function publishRelay(m,s,prepared,active,initial=false){
- const check=()=>{if(!active())throw Error('接力已暂停。')};
- const dirs=[];
- if(s.termSnapshot!==prepared.snapshot)throw Error('待发布的术语已经变化。请结束本次接力后重新开始。');
- for(const [i,p] of s.packets.entries()){
-  if(!p)continue;
-  check();
-  const dir=await relayDir(m,s,i,initial);
-  if(initial)for await(const f of dir.values())throw Error('接力编号已被占用，请重试。');
-  if(await relayRead(dir,'STOP.txt')!==null)throw Error('此接力已经停止。');
-  dirs[i]=dir;
+function relayIssue(lane,group){
+ const start=lane.round*lane.size;
+ const files=lane.queue.slice(start,start+lane.size);
+ lane.packet=makeRelayPacket(lane,group,++lane.round,files,!files.length);
+ lane.phase='publishing';
+}
+async function relayLaneProgress(m,i,active){
+ const data=await scanTaskProgress(m,active,null,m.info.groups[i]);
+ if(!active())throw Error('项目已切换。');
+ panelReport(m,data);
+ return data;
+}
+async function beginRelayLane(m,s,i,active){
+ const lane=s.lanes[i],group=m.info.groups[i];
+ const data=await relayLaneProgress(m,i,active),merged=finishedTranslationFiles(m.run);
+ const scope=lane.queue.length?lane.queue:group.files;
+ const missing=scope.filter(f=>!data.seen.has(f)&&!merged.has(f));
+ lane.queue=s.all?missing:missing.slice(0,2*lane.size);
+ if(!lane.queue.length){lane.phase='complete';return}
+ relayIssue(lane,group);
+}
+async function advanceRelayLane(m,s,i,active){
+ const lane=s.lanes[i],p=lane.packet;
+ const dir=await relayDir(m,lane,i);
+ if(await relayRead(dir,'STOP.txt')!==null)throw Error('已停止，请确认本组停写后使用断线接续。');
+ if(await relayRead(dir,relayGo(lane.round))!==JSON.stringify(p,null,2))
+  throw Error('本组放行清单已变化。');
+ const receipt=await relayRead(dir,p.receipt,8192);
+ if(!receipt?.trim())return;
+ checkRelayReceipt(p,receipt);
+ const data=await relayLaneProgress(m,i,active);
+ for(const f of lane.queue.slice(0,lane.round*lane.size))if(!data.completed.has(f))
+  throw Error(f+' 未通过检查。'+(data.errors.get(f)||'尚未写入。'));
+ for(let k=lane.round*lane.size;k<lane.queue.length;k++)if(data.seen.has(lane.queue[k]))
+  throw Error(lane.queue[k]+' 已提前写入，请检查是否有其他对话正在处理。');
+ relayIssue(lane,m.info.groups[i]);
+}
+async function publishRelayLane(m,lane,i,check){
+ const group=m.info.groups[i],folder={name:group.name,group};
+ const p=lane.packet;
+ const dir=await relayDir(m,lane,i,lane.round===1);
+ const name=relayGo(lane.round),text=JSON.stringify(p,null,2);
+ const prior=await relayRead(dir,name);
+ if(prior===null&&lane.round===1)for await(const entry of dir.values())throw Error('接力目录已被占用。');
+ if(!p.end&&prior===null){
+  const available=await checkHandoffFolder(m,folder,check);
+  await checkRelayGlossary(folder.out);
+  for(const file of p.files){
+   check();
+   if(!available.has(file))throw Error('缺少原文 '+file+'。');
+   try{await folder.out.getFileHandle(file);throw Error(file+' 已有输出，请检查本组后使用断线接续。')}
+   catch(e){if(e.name!=='NotFoundError')throw e}
+  }
  }
- check();m.run.relay=s;await persistRelay(m);
- for(const [i,p] of s.packets.entries()){
-  if(!p||p.end)continue;
-  await relayPut(dirs[i],'terms_'+z(s.round,4)+'.tsv',prepared.text,check);
- }
- await verifyRelayTerms(m,prepared,active);
- // Verify everyone has a consistent glossary before making any work visible.
- for(const [i,p] of s.packets.entries()){
-  if(!p)continue;
-  if(await relayRead(dirs[i],'STOP.txt')!==null)throw Error('发现停止标记，已中止放行。');
-  await relayPut(dirs[i],relayGo(s.round),JSON.stringify(p,null,2),check);
- }
+ if(await relayRead(dir,'STOP.txt')!==null)throw Error('本组接力已停止。');
+ await relayPut(dir,name,text,check);
  check();
- const finished=s.packets.every(p=>!p||p.end);
- s.phase=finished?'complete':'waiting';
- s.issuedAt=Date.now();
- m.relayArmed=!finished;
- m.relayReceipts=new Set();
- m.relayMessage=finished?'本次接力已结束。请读取项目译文，核对剩余和异常。':
-  '第 '+s.round+' 批已放行，公共术语 '+s.terms+' 条。'+(prepared.conflicts.length?prepared.conflicts.length+' 个原词有分歧，留到校审前核对。':'')+(s.round===1?'复制一次通用指令，每个参与的对话各发送一次。':'只有已结束的对话才需要手动补发。');
- await persistRelay(m);
+ lane.phase=p.end?'complete':'waiting';lane.issuedAt=Date.now();
 }
-async function relayReceipts(m,s,active){
- const receipts=new Set();
- for(const [i,p] of s.packets.entries()){
-  if(!active())throw Error('接力已暂停。');
-  if(!p||p.end)continue;
-  const dir=await relayDir(m,s,i);
-  if(await relayRead(dir,'STOP.txt')!==null)throw Error('发现停止标记。');
-  if(await relayRead(dir,relayGo(s.round))!==JSON.stringify(p,null,2))
-   throw Error(p.group+' 的放行清单发生了变化。');
-  const data=await relayRead(dir,'done_'+z(s.round,4)+'.json',8192);
-  if(data===null||!data.trim())continue;
-  try{checkRelayReceipt(p,data)}
-  catch(e){throw Error(p.group+' 的回执校验失败。'+e.message)}
-  receipts.add(i);
+async function stopRelayLane(m,lane,i,check){
+ let dir;
+ try{dir=await relayDir(m,lane,i)}
+ catch(e){
+  if(e.name==='NotFoundError'&&(lane.phase==='initial'||lane.phase==='publishing'&&lane.round===1))return;
+  throw e;
  }
- m.relayReceipts=receipts;
- return s.packets.every((p,i)=>!p||p.end||receipts.has(i));
+ await relayPut(dir,'STOP.txt','本次接力已停止。请停止处理，保留全部已写入文件。',check);
 }
-function verifyRelayRound(m,s,data){
- for(const [i,queue] of s.queues.entries()){
-  const upto=Math.min(queue.length,s.round*s.size);
-  for(let k=0;k<upto;k++)if(!data.completed.has(queue[k]))
-   throw Error(m.info.groups[i].name+' 的 '+queue[k]+' 未通过检查。'+(data.errors.get(queue[k])||'请确认文件已完整写入。'));
-  for(let k=upto;k<queue.length;k++)if(data.seen.has(queue[k]))
-   throw Error(m.info.groups[i].name+' 提前写入了 '+queue[k]+'，请检查是否有其他任务运行。');
- }
+function relayFault(e){
+ return e.name==='NotFoundError'?'本组所需的文件或目录缺失。':e.message||'请检查本组文件。';
 }
-async function relayStep(m,action,ticket){
+async function relayStep(m,action,ticket,only){
  const run=m.run;
- const active=()=>monitorActive(m)&&ticket===cycle&&!retryFailure;
- const check=()=>{if(!active())throw Error('已切换项目或关联目录异常。')};
+ const active=()=>monitorActive(m)&&ticket===cycle&&!retryFailure&&!!m.unlock;
+ const check=()=>{if(!active())throw Error('已切换项目或暂停接力。')};
  let s=run.relay;
  if(action!=='poll')await accessDir(run.dir,'readwrite');
  check();
  if(action==='stop'){
   m.relayArmed=false;
   const missed=[];
-  for(const [i,queue] of s.queues.entries()){
-   if(!queue.length)continue;
-   try{
-    const dir=await relayDir(m,s,i);
-    await relayPut(dir,'STOP.txt','本次接力已停止。请停止处理，保留全部已写入文件。',check);
-   }catch{missed.push(m.info.groups[i].name)}
+  for(const [i,group] of m.info.groups.entries()){
+   const lane=s.version===2?s.lanes[i]:s;
+   if(s.version===2?lane.phase==='complete':!s.queues[i].length)continue;
+   try{await stopRelayLane(m,lane,i,check)}
+   catch{missed.push(group.name)}
   }
   check();s.phase='stopped';
   m.relayMessage='已停止放行。请在 Gemini 确认各对话已停止，再改用普通指令。'+
-    (missed.length?'未写入停止标记的任务为 '+missed.join('、')+'。':'');
+   (missed.length?'未写入停止标记的任务为 '+missed.join('、')+'。':'');
   await persistRelay(m);return;
  }
  await relayAccess(run);check();
  if(action==='start'){
   if(relayOpen(m)||m.review||!linked||manualRead)throw Error('请先读取原项目，并确认上一轮接力已结束。');
-  const data=await scanTaskProgress(m,active);check();
-  panelReport(m,data);
-  const merged=finishedTranslationFiles(run);
-  const queues=m.info.groups.map(g=>g.files.filter(f=>!data.seen.has(f)&&!merged.has(f)));
-  const rounds=Math.max(...queues.map(q=>Math.ceil(q.length/m.size)));
-  if(!rounds)throw Error('没有新的待写入分片。请先读取译文，异常文件可另建续翻。');
-  s={id:crypto.randomUUID().replaceAll('-','').slice(0,16),jobId:job.id,size:m.size,queues,
-     limit:m.relayAll?rounds:Math.min(2,rounds)};
-  const prepared=await prepareRelayTerms(m,active);check();
-  await publishRelay(m,relayPlan(m,s,1,prepared),prepared,active,true);
-  return;
+  const id=relayId();
+  s={id,version:2,jobId:job.id,phase:'waiting',all:m.relayAll,revision:0,
+   lanes:m.lanes.map((_,i)=>relayLane(m,id,i))};
+  run.relay=s;
+ }else if(!relayOpen(m)||s.version!==2)throw Error('请结束旧接力，确认停写后重新开始。');
+ if(action==='recover'){
+  const previous=s.lanes[only];
+  if(!previous||previous.phase==='complete'||!m.relayArmed)throw Error('本组没有待接续的接力。');
+  try{
+   await stopRelayLane(m,previous,only,check);
+   check();s.lanes[only]=relayLane(m,relayId(),only,previous);
+  }catch(e){check();previous.error='未能停止本组旧接力。'+relayFault(e);return}
  }
- if(!relayOpen(m))throw Error('没有待恢复的接力。');
- if(s.phase==='publishing'){
-  const prepared=await prepareRelayTerms(m,active);check();
-  await publishRelay(m,s,prepared,active);
-  return;
+ let changed=action==='start'||action==='recover';
+ const publish=[];
+ for(const [i,lane] of s.lanes.entries()){
+  if(only!=null&&i!==only||lane.phase==='complete'||action==='poll'&&lane.error&&lane.phase==='publishing')continue;
+  check();
+  const prior=lane.error;
+  try{
+   if(lane.phase==='initial')await beginRelayLane(m,s,i,active);
+   else if(lane.phase==='waiting')await advanceRelayLane(m,s,i,active);
+   lane.error='';
+   if(lane.phase==='publishing')publish.push(i);
+   if(lane.phase!=='waiting')changed=true;
+  }catch(e){check();lane.error=relayFault(e)}
+  if(lane.error!==prior)changed=true;
  }
- const ready=await relayReceipts(m,s,active);check();
- m.relayArmed=true;
- if(!ready){
-  if(action==='resume')m.relayMessage='已恢复检查。对话仍在运行时不用重复发送。';
-  return;
+ check();
+ // Persist all newly issued intents before writing a single go file. After
+ // an interruption the same round can only be replayed byte-for-byte.
+ if(publish.length){
+  s.revision++;await persistRelay(m);
+  for(const i of publish){
+   check();
+   try{await publishRelayLane(m,s.lanes[i],i,check)}
+   catch(e){check();s.lanes[i].error=relayFault(e)}
+  }
  }
- const data=await scanTaskProgress(m,active);check();
- panelReport(m,data);
- verifyRelayRound(m,s,data);
- const prepared=await prepareRelayTerms(m,active);check();
- await publishRelay(m,relayPlan(m,s,s.round+1,prepared),prepared,active);
+ check();
+ const done=s.lanes.every(l=>l.phase==='complete');
+ s.phase=done?'complete':'waiting';
+ m.relayArmed=!done;
+ m.relayMessage=done?'接力已结束。请读取项目译文，检查剩余文件和异常。':
+  '各组收到有效回执后独立放行。对话已结束时，请确认本组停写后单独接续。';
+ if(changed){s.revision++;await persistRelay(m)}
 }
 // A single coordinator per project. Pausing the page or closing it releases the
 // browser lock, but a reload requires another explicit Resume before writing.
@@ -199,7 +226,7 @@ function pauseRelay(m){
  m.relayArmed=false;
  if(m.unlock){m.unlock();m.unlock=null}
 }
-async function relayAction(m,action){
+async function relayAction(m,action,only=null){
  if(!monitorActive(m)||m.review||writing||reading||reviewBusy||m.busy||retryFailure)return;
  if(action==='poll'&&(!relayOpen(m)||!m.relayArmed||!m.unlock))return;
  if(action==='pause'){
@@ -218,10 +245,10 @@ async function relayAction(m,action){
    const saved=linked&&await library('get',linked.name);
    const prior=saved?.name===m.run.name?saved:saved?.links?.find(r=>r.name===m.run.name);
    const a=prior?.relay,b=m.run.relay;
-   if(a?.id!==b?.id||a?.phase!==b?.phase||a?.round!==b?.round)
+   if(a?.id!==b?.id||a?.phase!==b?.phase||a?.round!==b?.round||a?.revision!==b?.revision)
     throw Error('其他页面已更新接力状态，请重新打开最近项目。');
   }
-  await relayStep(m,action,token);
+  await relayStep(m,action,token,only);
   m.relayError='';
  }catch(e){
   m.relayArmed=false;m.relayMessage='';
@@ -230,8 +257,6 @@ async function relayAction(m,action){
   if(!m.relayArmed||!monitorActive(m))pauseRelay(m);
   m.busy=false;writing=false;
   lockMonitorUI(m,false);
-  // A glossary conflict can make termsChanged render the page during the
-  // write guard. Re-enable the resolution controls after releasing it.
   if(monitorActive(m)&&(action!=='poll'||m.relayError||!m.relayArmed||$('reviewResolveTerms').disabled))syncReview();
  }
 }

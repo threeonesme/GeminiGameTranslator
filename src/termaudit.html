@@ -1,0 +1,20 @@
+<section id="auditPanel" class="card" hidden>
+<div class="flex"><h2>术语审核</h2><span class="muted">可选 · 一个 Gemini 对话</span></div>
+<p>初译结束后，把各组的译名放在一起核对。让 Gemini 处理同名冲突、别名归属和无关词条。</p>
+<div id="auditStats"><div><span>项目原词</span><strong id="auditTotal"></strong></div><div><span>译名有分歧</span><strong id="auditConflicts"></strong></div><div><span>别名待核对</span><strong id="auditAliases"></strong></div></div>
+<p id="auditSource" class="muted"></p>
+<div class="auditStep"><h3>1　交给新的对话</h3>
+<p>只选择新建的术语审核文件夹，发送一次指令。文件夹内含候选词表和部分双语例句。<span id="auditVolumes" hidden>本卷找不到例句时会查找其他已保存卷。</span>请先确认可以分享。</p>
+<div class="actions"><button class="main" id="auditCreate">创建术语审核任务</button><button id="auditZip">下载审核 ZIP</button><button id="auditCopy">复制审核指令</button></div>
+<p id="auditFolder" class="muted"></p>
+<details><summary>查看审核指令</summary><textarea readonly id="auditCommand" rows="4" aria-label="术语审核指令"></textarea></details></div>
+<div class="auditStep"><h3>2　核对修改</h3>
+<p>等所有回复写完再读取。使用 ZIP 时，多选 output 里的全部 JSON。拿不准的词保留原状。</p>
+<div class="actions"><button id="auditRead">读取审核结果</button><button id="auditImport">导入审核 JSON</button><input type="file" id="auditFiles" multiple accept=".json" hidden></div>
+<progress id="auditProgress" hidden></progress><p role="status" id="auditMsg"></p>
+<div id="auditPreview" hidden>
+<div id="auditList"></div><div class="actions" id="auditPages"><button id="auditPrev">上一页</button><span id="auditPageNo"></span><button id="auditNext">下一页</button></div>
+</div></div>
+<div class="flex" id="auditFinish"><div class="actions"><button id="auditApply" class="main" disabled>一键应用审核</button><button id="auditUndo" hidden>撤销本次校订</button></div><button data-go="Review">双语校审 →</button></div>
+<p class="muted">应用时只更新本机项目词表。分卷项目共用本书词表。已有译文和校审任务不变，下一次创建校审时使用新词表。</p>
+</section>

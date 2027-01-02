@@ -14,12 +14,13 @@ const group={name:'任务03',files:['part_0002.txt','part_0009.txt','part_10000.
 const batch=group.files.slice(0,2);
 const make=(round=1,files=batch)=>makeRelayPacket(session,group,round,files);
 const packet=make(),copy=JSON.parse(JSON.stringify(packet));
-assert.equal(packet.terms,'terms_0001.tsv');
+assert.equal(packet.terms,'output/glossary.tsv');
 assert.equal(packet.receipt,'done_0001.json');
 assert.equal(packet.group,group.name);
+assert.equal(packet.version,2);
 assert.match(packet.code,/^[0-9a-f]{32}$/);
 assert.equal(make(10001).receipt,'done_10001.json');
-assert.equal(make(2,[group.files[2]]).terms,'terms_0002.tsv');
+assert.equal(make(2,[group.files[2]]).terms,'output/glossary.tsv');
 assert.deepEqual(copy.files,batch);
 assert.notEqual(packet.files,batch);
 assert.equal(copy.example.completed,2);
@@ -57,6 +58,6 @@ assert.ok(command.length<=600);
 for(const snippet of [
  '任务03',session.jobId,'relay_'+session.id,'go_0003.json','STOP.txt','TASK.txt',
  'end:true','output/glossary.tsv','严禁覆盖','example','receipt','15 秒','10 分钟',
- '禁止访问上级','禁止联网','脚本','排程','停写','无法等待'
+ '不与其他组同步','禁止访问上级','禁止联网','脚本','排程','停写','无法等待'
 ])assert.ok(command.includes(snippet),snippet);
 console.log('PASS relay packets, strict receipts, restart and end instructions');

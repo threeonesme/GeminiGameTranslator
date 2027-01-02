@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from test_independent import seed, snapshot
+from test_independent import check_local_prompt, seed, snapshot
 from test_page import PAGE, render
 from test_parallel import start
 from ui_steps import open_project, reveal, wait_until
@@ -35,7 +35,7 @@ def copy_lane(p, data, i, amount):
     assert '覆盖' in text and '尚未写完' not in text and info['damaged'] not in text
     names = re.findall(r'part_\d+\.txt', text)
     assert names == info['pending'][:amount], (info['name'], names, info['pending'][:amount])
-    assert '米娜' not in text and '美娜' not in text
+    check_local_prompt(text, i)
     examples = re.findall(r'请看看明天的星空。第(\d+)夜。', text)
     assert 1 <= len(examples) <= 3, (info['name'], examples)
     own = p.evaluate('i=>activeTranslationRun().parallel.groups[i].files', i)
@@ -61,24 +61,6 @@ def lane_tables(p):
     }""")
 
 
-def check_sync(before, after, data, i):
-    name = data['lanes'][i]['name']
-    for other, table in before['terms'].items():
-        if other != name:
-            assert after['terms'][other] == table, (name, 'modified a different lane', other)
-    added = set(after['backups']) - set(before['backups'])
-    assert len(added) == 1, (name, added)
-    key, = added
-    assert key.endswith('/' + name + '.tsv')
-    assert after['backups'][key] == before['terms'][name]['hash']
-    assert all(after['backups'][k] == v for k, v in before['backups'].items())
-    text = after['terms'][name]['text']
-    pairs = [tuple(row.split('\t')[:2]) for row in text.splitlines()[1:] if row]
-    for term in [('リナ', '莉娜'), ('月の森', '月影森林'), ('光の町', '光之镇'), ('朝の星', '晨星')]:
-        assert pairs.count(term) == 1, (name, term, pairs)
-    assert [v for k, v in pairs if k == 'ミナ'] == {0: ['米娜'], 1: ['美娜']}.get(i, [])
-
-
 def main():
     assert PAGE.read_text(encoding='utf8') == render()
     chrome = Path(os.environ.get('PROGRAMFILES', 'C:/Program Files')) / 'Google/Chrome/Application/chrome.exe'
@@ -101,10 +83,10 @@ def main():
         for i in range(5):
             copy_lane(p, data, i, 20)
             after = lane_tables(p)
-            check_sync(before, after, data, i)
+            assert before == after, f'Copy from lane {i} must not change any glossaries or backups'
             before = after
         assert snapshot(p)['body'] == initial['body'], 'Original draft, inputs or worker outputs changed'
-        assert p.evaluate("termConflicts.some(t=>t.source==='ミナ')")
+        assert p.evaluate("!termConflicts.length")
 
         # Add a valid result without importing or refreshing. The second
         # click must not reuse the previous list or rewrite identical TSVs.
@@ -117,6 +99,11 @@ def main():
         assert first not in copy_lane(p, data, 0, 20)
         set_amount(p, 7)
         copy_lane(p, data, 0, 7)
+        lane = p.locator(PANEL + ' .taskLane').nth(1)
+        lane.locator('.laneAmount').fill('3')
+        copy_lane(p, data, 1, 3)
+        copy_lane(p, data, 0, 7)
+        wait_until(p, "async ()=>(await library('get',linked.name))?.links?.[0]?.panel?.limits?.[1]===3")
         assert before == lane_tables(p), 'Unchanged vocabulary caused redundant backups or writes'
         latest = snapshot(p)
         added = set(latest['body']) - set(initial['body'])
@@ -124,8 +111,9 @@ def main():
         assert all(latest['body'][k] == v for k, v in initial['body'].items())
         p.reload()
         open_project(p)
-        assert p.evaluate("termConflicts.some(t=>t.source==='ミナ')")
+        assert p.evaluate("!termConflicts.length")
         assert p.evaluate("monitorFor(activeTranslationRun()).size===7")
+        assert p.evaluate("monitorFor(activeTranslationRun()).lanes.map(l=>l.size)") == [7, 3, 7, 7, 7]
         assert not errors, errors
         browser.close()
         print('PASS direct copy, five independent lanes, glossary isolation, style samples, live gaps and reload')

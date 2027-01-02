@@ -74,9 +74,9 @@ async function checkHandoffFolder(m,lane,check){
  return available;
 }
 function handoffPrompt(m,l){
- const useGlossary=l.noGlossary?'本次术语表未通过检查，保留原表不写入，新词另行报告。':
-  l.readOnlyGlossary?'本次 output/glossary.tsv 只读，优先遵循下方统一译名，不改动或追加词条，新词另行报告。':
-  '每份开始前读 output/glossary.tsv，优先遵循下方统一译名。每份保存后只在本组术语表末尾追加明确的新词，旧表不改，冲突沿用本组已有叫法并单独报告。';
+ const useGlossary=l.noGlossary?'本组 output/glossary.tsv 未通过检查，本次不读取、不写入该表，新词另行报告。':
+  l.readOnlyGlossary?'本组 output/glossary.tsv 只读，优先遵循下方本组译名，不改动或追加词条，新词另行报告。':
+  '本组独立维护 output/glossary.tsv。每份开始前先读取本表，沿用本组译名，译文保存后再追加本组明确的新词。断线恢复先查重，不重写旧行。不读取其他组术语，不等其他组，冲突只报告。';
  const lines=[
   (job.renpy?'Ren’Py 原文译为简体中文':'日译简中')+'任务。只操作当前子文件夹「'+l.name+'」。先核对 TASK.txt 首行项目号 '+m.info.id+' 和第二行任务名，不符就停止。遵循 TASK.txt 和各分片开头的翻译规则，范围严格限于下方清单。',
   '只按顺序处理清单中的 '+l.files.length+' 份 input 文件。跳号不补，清单结束就停止，不进入下一批。开始每份前以及保存前都检查 output，同名文件只要已存在就跳过并报告，即使残缺也严禁覆盖、续写、删除或改名。仅新建同名 UTF-8 译文，逐份保存。',
@@ -85,48 +85,45 @@ function handoffPrompt(m,l){
   ...(l.noGlossary||l.readOnlyGlossary?[]:[aliasGuide]),
   '本次唯一文件清单',l.files.join(' '),'清单结束'
  ];
- if(l.terms.length)lines.push('匹配术语（'+(job.renpy?'原文':'日文')+'、简体中文）',JSON.stringify(l.terms));
+ if(l.terms.length)lines.push('本组匹配术语（'+(job.renpy?'原文':'日文')+'、简体中文）',JSON.stringify(l.terms));
  if(l.samples.length)lines.push('近期风格参考，仅参考语气，不输出这些例句（'+(job.renpy?'原文':'日文')+'、简体中文）',
   JSON.stringify(l.samples.map(x=>[x.a,x.b])));
- lines.push('仅翻译上面清单内仍不存在同名译文的文件。完成或中断时停写，报告本批完成数、跳过项和未完成项。');
+ lines.push('仅翻译上面清单内仍不存在同名译文的文件。每次保存后先确认文件可读、行号与保护标记齐全再处理下一份。连接中断或写入状态不明时立即停写，报告已完成、未确认及剩余文件，等待新的接续清单。正常完成时汇报本批完成数和跳过项。');
  return lines.join('\n');
 }
-// If this group is just starting a retry, use nearby validated pairs from
-// the original project. Only transport the masked forms, never restored text.
-function earlierStyle(lane){
- const base=reviewDraft||result;
- if(lane.samples.length||!base?.masked||!lane.files.length)return;
- let i=Number(lane.files[0].slice(5,-4))-2;
- for(;i>=0&&lane.samples.length<3;i--){
-  for(let k=job.blocks[i].length-1;k>=0&&lane.samples.length<3;k--){
-   const r=job.blocks[i][k],b=base.masked.get(r.n),a=r.masked;
-   if(r.localOnly||r.migration||!b||base.suspect?.has(r.n)||base.blocked?.has(r.n)||
-      a.length+b.length>240||!/\p{Script=Han}/u.test(b)||hasAddress(a)||hasAddress(b)||
-      /[\u0000-\u001f\u2028\u2029]/u.test(a+b)||lane.samples.some(x=>x.a===a))continue;
-   lane.samples.push({a,b});
-  }
+// The only vocabulary available while a group runs is its own live TSV.
+// A malformed or absent file must never be replaced by another lane's data.
+async function handoffTerms(lane){
+ try{
+  const file=await roundTermFile(lane.out);
+  const text=unpack(file.bytes).text;
+  const parsed=parseGlossary(text);
+  if(!text.trim()||parsed.errors.length)throw Error('文件为空或格式异常。');
+  lane.glossaryHash=file.hash;
+  const pending=new Set(parsed.conflicts.map(t=>t.source));
+  for(const key of aliasReport(parsed.terms,parsed.conflicts).pending)pending.add(key);
+  lane.conflicts=pending.size;
+  return cleanProjectTerms(job,parsed.terms).filter(t=>!pending.has(t.source));
+ }catch(e){
+  lane.noGlossary=true;
+  lane.warning='本组术语表暂时无法使用，只翻译正文。请核对 output/glossary.tsv。';
+  return [];
  }
 }
 async function planLaneCommand(m,index,active,progress,limit,copy){
  if(!Number.isInteger(limit)||limit<1||limit>30000)throw Error('每批请输入 1 至 30,000 的整数。');
- const ticket=cycle,group=m.info.groups[index];
+ const group=m.info.groups[index];
  const check=()=>{if(!active())throw Error('项目或批量已变化，请重新复制。')};
  const l={group,name:group.name,samples:[],files:[],terms:[],issues:[],seen:new Map()};
  progress('正在核对清单和术语…');
- let shared=null,syncNote='',warning='';
- let canWrite=copy;
- if(canWrite)try{await accessDir(m.run.dir,'readwrite')}
- catch{canWrite=false;warning='仅有读取权限，术语已附在指令中，未更新表格。'}
- check();
  await accessDir(m.run.dir);
  const manifest=await readParallelInfo(m.run.dir,m.info.kind);
  if(manifest?.id!==job.id||JSON.stringify(manifest.groups)!==JSON.stringify(m.info.groups))
   throw Error('项目清单已变化，请重新打开原项目。');
- try{shared=await readRoundTerms(m.run,true,{preview:true,active})}
- catch(e){warning='未同步术语，本次只翻译正文。'+e.message}
+ const available=await checkHandoffFolder(m,l,check);
  check();
- const conflicts=conflictSources(shared?.merged.conflicts);
- const terms=shared?cleanProjectTerms(job,agreedTerms(shared.merged.terms,shared.merged.conflicts)):[];
+ const terms=await handoffTerms(l);
+ check();
  const find=reviewTermFinder(terms),hits=new Map();
  progress('正在核对本组输出…');
  const data=await scanTaskProgress(m,active,(_,file,reason,parsed)=>{
@@ -138,15 +135,7 @@ async function planLaneCommand(m,index,active,progress,limit,copy){
  check();
  const missing=group.files.filter(f=>!l.seen.has(f));
  const earlier=await handoffEarlier(m,missing,check);
- const available=await checkHandoffFolder(m,l,check);
  check();
- const position=index-m.info.groups.length;
- const local=shared?.originals.at(position).file;
- l.noGlossary=!local;
- l.readOnlyGlossary=copy&&!canWrite;
- const text=local?unpack(await local.arrayBuffer()).text:'';
- const known=new Set(parseGlossary(text).terms.map(termKey));
- l.glossaryHash=shared?.hashes.at(position)[1];
  let bytes=0;
  for(const name of missing){
   if(l.files.length>=limit)break;
@@ -168,41 +157,24 @@ async function planLaneCommand(m,index,active,progress,limit,copy){
   for(const r of rows)for(const t of find(r.masked))hits.set(t,(hits.get(t)||0)+1);
   if(l.files.length%10===0)progress('已选出 '+l.files.length+' 份待译文件…');
  }
- const rank=t=>Number(known.has(termKey(t)));
+
  let chars=0;
- for(const t of [...hits.keys()].sort((a,b)=>rank(a)-rank(b)||hits.get(b)-hits.get(a))){
+ for(const t of [...hits.keys()].sort((a,b)=>hits.get(b)-hits.get(a))){
   const pair=[t.source,t.target],n=JSON.stringify(pair).length+1;
   if(l.terms.length>=100||chars+n>3000)break;
   chars+=n;l.terms.push(pair);
  }
- earlierStyle(l);
+ check();
+ if(copy&&!l.noGlossary&&l.out.queryPermission&&await l.out.queryPermission({mode:'readwrite'})==='denied'){
+  l.readOnlyGlossary=true;
+  l.warning='本组术语表只读，请单独记录新词。';
+ }
  check();
  await verifyHandoffLane(l,check);
  check();
  panelReport(m,data);
  if(!l.files.length)return l;
- if(shared&&canWrite){
-  progress('正在同步本组术语…');
-  if(await roundTermSnapshot(m.run)!==shared.snapshot)throw Error('术语正在变化，请稍后重新复制。');
-  check();
-  await mergeTermSources(shared.originals,ticket);
-  check();
-  // Merging updates local decisions in the fingerprint. Ensure all on-disk
-  // sources still match the snapshot used to choose the terms in the prompt.
-  const updated=await readRoundTerms(m.run,false,{active});
-  if(JSON.stringify(updated.hashes)!==JSON.stringify(shared.hashes))throw Error('术语表有更新，请重新复制。');
-  await verifyHandoffLane(l,check);
-  const report=await syncLaneTerms(m.run,group.name,active,updated.snapshot);
-  syncNote=report.changed?'已备份并同步':'术语已同步';
-  l.glossaryHash=report.targetHash;
-  m.preview=null;
- }
- check();
- await verifyHandoffLane(l,check);
  l.prompt=handoffPrompt(m,l);
- l.warning=warning;
- l.conflicts=conflicts.size;
- l.syncNote=syncNote;
  return l;
 }
 // Recheck just the selected lane at copy time. Other new conversations may

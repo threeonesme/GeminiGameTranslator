@@ -81,6 +81,13 @@ def snapshot(p):
     }""")
 
 
+def check_local_prompt(text, i):
+    assert '本组独立维护' in text and '连接中断' in text
+    assert '莉娜' in text and '光之镇' not in text
+    for j, term in [(0, '米娜'), (1, '美娜'), (2, '月影森林'), (4, '晨星')]:
+        assert (term in text) == (i == j), (term, i, text)
+
+
 def check_lanes(dialog, data, limit):
     expect(dialog.locator('.taskLane')).to_have_count(5, timeout=30000)
     for i, expected in enumerate(data['lanes']):
@@ -92,25 +99,8 @@ def check_lanes(dialog, data, limit):
         expect(lane.locator('.laneCopy')).to_be_enabled()
         text = lane.locator('textarea').input_value()
         assert re.findall(r'part_\d+\.txt', text) == expected['pending'][:limit], (i, text)
-        assert '米娜' not in text and '美娜' not in text
+        check_local_prompt(text, i)
         assert '尚未写完' not in text
-
-
-def check_terms(before, after, data):
-    assert before['body'] == after['body'], 'A source, translation or original glossary changed'
-    assert len(before['terms']) == len(after['terms']) == 5
-    assert len(after['backups']) == 5
-    for i, lane in enumerate(data['lanes']):
-        name = lane['name']
-        backups = [value for key, value in after['backups'].items()
-                   if key.startswith(data['run'] + '/') and key.endswith('/' + name + '.tsv')]
-        assert backups == [before['terms'][name]['hash']], name
-        rows = [line.split('\t') for line in after['terms'][name]['text'].splitlines()[1:] if line]
-        pairs = [(r[0], r[1]) for r in rows]
-        for entry in [('リナ', '莉娜'), ('月の森', '月影森林'), ('朝の星', '晨星'), ('光の町', '光之镇')]:
-            assert pairs.count(entry) == 1, (name, pairs)
-        # Unresolved names stay local. Neither spelling leaks to a third lane.
-        assert [v for k, v in pairs if k == 'ミナ'] == {0: ['米娜'], 1: ['美娜']}.get(i, [])
 
 
 def main():
@@ -132,19 +122,19 @@ def main():
         dialog.locator('.batchApply').click()
         check_lanes(dialog, data, 20)
         after = snapshot(p)
-        check_terms(before, after, data)
-        assert p.evaluate("termConflicts.some(t=>t.source==='ミナ')")
+        assert before == after and len(after['terms']) == 5 and not after['backups']
+        assert p.evaluate("!termConflicts.length")
         amount.fill('7')
         dialog.locator('.batchApply').click()
         check_lanes(dialog, data, 7)
-        assert snapshot(p) == after, 'An unchanged second sync must not rewrite the glossaries'
+        assert snapshot(p) == after, 'Copy must not write any files'
         p.reload()
         open_project(p)
-        wait_until(p, "termConflicts.some(t=>t.source==='ミナ')")
-        assert snapshot(p)['body'] == before['body']
+        assert p.evaluate('!termConflicts.length')
+        assert snapshot(p) == before
         assert not errors, errors
         b.close()
-        print('PASS restored five-lane retry, 100 to 20 to 7, stale gaps, term backups, deferred conflicts')
+        print('PASS restored five-lane retry, 100 to 20 to 7, stale gaps, no glossary writes, deferred conflicts')
 
 
 if __name__ == '__main__':

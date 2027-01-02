@@ -1,5 +1,5 @@
 // Live observations are separate from the imported draft, review decisions and
-// IndexedDB. Only the user's batch settings and sync checkpoints are persisted.
+// IndexedDB. Only the user's dashboard settings are persisted.
 const monitorStates=new WeakMap();
 const monitorInterval=30000,stallInterval=300000;
 function monitorFor(run){
@@ -9,12 +9,12 @@ function monitorFor(run){
  const size=validBatchSize(cfg.size??info.batchSize);
  const bounded=(arr,i)=>Number.isInteger(arr?.[i])?Math.min(info.groups[i].files.length,Math.max(0,arr[i])):0;
  const lanes=info.groups.map((g,i)=>({
-  group:g,anchor:bounded(cfg.anchors,i),synced:bounded(cfg.synced,i),points:[],changed:Date.now(),count:0,
+  group:g,anchor:bounded(cfg.anchors,i),size:validBatchSize(cfg.limits?.[i]??size),points:[],changed:Date.now(),count:0,
   history:Array.isArray(cfg.history?.[i])?cfg.history[i].slice():[],
-  seen:0,gap:0,invalid:[],waiting:false
+  seen:0,gap:0,invalid:[]
  }));
  m={run,info,lanes,size,review:info.kind==='review',auto:cfg.auto!==false,cache:new Map(),seq:0,
-    completed:new Set(),seen:new Set(),errors:new Map(),checked:0,lastFull:0,error:'',notice:'',warning:'',
+    completed:new Set(),seen:new Set(),errors:new Map(),unavailable:new Map(),checked:0,lastFull:0,error:'',notice:'',warning:'',
     total:info.groups.reduce((n,g)=>n+g.files.length,0),busy:false,revision:0};
  monitorStates.set(run,m);
  recalcMonitor(m,false);
@@ -22,15 +22,9 @@ function monitorFor(run){
 }
 async function savePanel(m){
  m.info.batchSize=m.size;
- m.run.panel={size:m.size,auto:m.auto,anchors:m.lanes.map(l=>l.anchor),history:m.lanes.map(l=>l.history),synced:m.lanes.map(l=>l.synced)};
+ m.run.panel={size:m.size,auto:m.auto,anchors:m.lanes.map(l=>l.anchor),history:m.lanes.map(l=>l.history),limits:m.lanes.map(l=>l.size)};
  if(m.review){if(reviewRecord===m.run)await persistReview()}
  else if(activeTranslationRun()===m.run&&linked)await remember();
-}
-function nextBoundary(l,size){
- const n=l.group.files.length;
- if(l.synced>=n)return n;
- if(l.synced<l.anchor)return Math.min(n,l.anchor+size);
- return Math.min(n,l.anchor+(Math.floor((l.synced-l.anchor)/size)+1)*size);
 }
 function sampleLane(l,count,seen,now){
  if(count!==l.count||seen!==l.seen||!l.points.length)l.changed=now;
@@ -38,9 +32,8 @@ function sampleLane(l,count,seen,now){
  if(!l.points.length||count!==l.count||now-l.points.at(-1).time>10000)l.points.push({time:now,count});
  while(l.points.length>2&&l.points[1].time<=now-600000)l.points.shift();
 }
-function recalcMonitor(m,sample){
+function recalcMonitor(m,sample,onlyGroup=null){
  const now=Date.now();
- let all=true,any=false;
  m.written=0;m.invalid=0;
  for(const l of m.lanes){
   const files=l.group.files;
@@ -52,30 +45,18 @@ function recalcMonitor(m,sample){
    else if(m.seen.has(name)){seen++;l.invalid.push(name)}
    else if(gap===files.length)gap=i;
   }
-  if(sample)sampleLane(l,count,seen,now);
-  l.count=count;l.seen=seen;l.gap=gap;l.target=nextBoundary(l,m.size);
-  l.waiting=gap>=l.target;
-  if(l.synced<files.length){any=true;all=all&&l.waiting}
+  if(sample&&(!onlyGroup||l.group===onlyGroup)&&!m.unavailable.has(l.group.name))sampleLane(l,count,seen,now);
+  l.count=count;l.seen=seen;l.gap=gap;
   m.written+=seen;m.invalid+=l.invalid.length;
  }
- m.ready=any&&all&&!m.review&&!!m.checked;
- m.finished=!any&&!m.review;
 }
 function panelReport(m,data,full=false){
  const now=Date.now();
- const before=m.written;
  m.completed=data.completed;m.seen=data.seen;m.errors=data.errors;
+ m.unavailable=data.unavailable||new Map();
  m.error='';m.checked=now;
- recalcMonitor(m,true);
- if(before!==m.written){
-  m.preview=null;
-  for(const id of ['translationLanes','checkLanes']){
-   const v=$(id)._dashboard;
-   if(v?.m===m&&v.confirm)v.confirm.checked=false;
-  }
- }
+ recalcMonitor(m,true,data.onlyGroup);
  if(full){
-  m.preview=null;
   m.lastFull=now;
   m.loaded=[m.completed,m.seen,m.errors];
   m.changed=false;
@@ -102,7 +83,7 @@ function monitorActive(m){
 // or ask for permissions on a timer. The full import is still authoritative.
 async function scanTaskProgress(m,active,observe=null,onlyGroup=null){
  const {run,info}=m,plan=job,completed=new Set(),seen=new Set(),errors=new Map();
- const cache=new Map();
+ const cache=new Map(),unavailable=onlyGroup?new Map(m.unavailable):new Map();
  // A card refresh checks its own directory. Keep every other group's last
  // observation intact, even if another writer is halfway through a file.
  if(onlyGroup){
@@ -114,7 +95,7 @@ async function scanTaskProgress(m,active,observe=null,onlyGroup=null){
  }
  let bytes=0;
  const check=()=>{if(!active())throw new DOMException('任务已切换','AbortError')};
- for(const {name,files} of onlyGroup?[onlyGroup]:info.groups){
+ const scanGroup=async({name,files})=>{
   check();
   const out=await (await run.dir.getDirectoryHandle(name)).getDirectoryHandle('output');
   const names=new Set(files);
@@ -146,6 +127,23 @@ async function scanTaskProgress(m,active,observe=null,onlyGroup=null){
    if(observe)observe(name,file,reason,parsed);
    if(file.lastModified&&!reason)cache.set(key,{size:file.size,time:file.lastModified,reason});
   }
+ };
+ for(const group of onlyGroup?[onlyGroup]:info.groups){
+  try{
+   await scanGroup(group);
+   unavailable.delete(group.name);
+  }catch(e){
+   // A failed card check must never produce a prompt or a relay packet.
+   // A failed timer read retains just that card's last complete observation.
+   if(onlyGroup||observe||e.name==='AbortError'||bytes>projectLimits.translations)throw e;
+   unavailable.set(group.name,e.name==='NotFoundError'?'找不到该组目录或文件。':e.message);
+   for(const key of group.files){
+    if(m.seen.has(key))seen.add(key);else seen.delete(key);
+    if(m.completed.has(key))completed.add(key);else completed.delete(key);
+    if(m.errors.has(key))errors.set(key,m.errors.get(key));else errors.delete(key);
+    cache.delete(key);
+   }
+  }
  }
  check();
  m.cache=cache;
@@ -155,7 +153,7 @@ async function scanTaskProgress(m,active,observe=null,onlyGroup=null){
   const [merged,files]=m.loaded;
   for(const key of merged)if(!files.has(key)&&!seen.has(key))completed.add(key);
  }
- return {completed,seen,errors};
+ return {completed,seen,errors,unavailable,onlyGroup};
 }
 async function readMonitor(m,manual=false){
  if(m.busy||writing||reading||reviewBusy||!monitorActive(m))return;
@@ -171,12 +169,6 @@ async function readMonitor(m,manual=false){
   const data=m.review?await scanReviewProgress(m.run,active):await scanTaskProgress(m,active);
   if(!active())return;
   panelReport(m,data);
-  // Preview new vocabulary without persisting any decisions from a timer.
-  // All terms are read again after the user confirms that writing stopped.
-  if(m.ready&&active()){
-   const preview=await viewRoundTerms(m.run,active);
-   if(active())m.preview=preview;
-  }
  }catch(e){
   if(active()&&e.name!=='AbortError')m.error='检查未完成。'+e.message;
  }finally{
@@ -208,6 +200,8 @@ function changePanelSize(m,size){
  for(const l of m.lanes){
   // Realign future instructions on the first absent file. Earlier files keep
   // their IDs, output paths and exact bytes, even for a non-multiple change.
+  l.size=validBatchSize(size);
+  if(!m.review)continue;
   l.history=batchStarts(l,m.size).filter(start=>start<l.gap);
   l.anchor=l.gap;
  }
@@ -218,36 +212,11 @@ function changePanelSize(m,size){
  paintMonitor(m);
  return savePanel(m);
 }
-async function syncMonitorRound(m,confirmation){
- if(relayOpen(m))return;
- if(!confirmation.checked||m.busy||writing||reading||reviewBusy||m.review||!monitorActive(m))return;
- const token=cycle;
- const active=()=>cycle===token&&monitorActive(m);
- writing=true;
- m.busy=true;m.error='';m.notice='正在复核本批输出和术语表…';
- syncReview();inspectResults();paintMonitor(m);
- try{
-  // This checkpoint is only a status hint. It never selects files to send.
-  await accessDir(m.run.dir,'readwrite');
-  if(!active())return;
-  const latest=await scanTaskProgress(m,active);
-  if(!active())return;
-  panelReport(m,latest);
-  m.preview=null;
-  await syncProjectTerms(token);
-  if(!active())return;
-  const {summary}=await syncUncontestedTerms(m.run,active);
-  if(!active())return;
-  for(const l of m.lanes){
-   l.synced=l.gap;
-  }
-  recalcMonitor(m,false);
-  m.notice=summary;
-  await savePanel(m);
- }catch(e){
-  if(active()){m.notice='';m.error='未完成同步。'+e.message}
- }finally{
-  confirmation.checked=false;writing=false;m.busy=false;
-  if(active()){inspectResults();syncReview();paintMonitor(m)}
- }
+function changeLaneSize(m,l,size){
+ if(m.review||m.busy||relayOpen(m)||writing||reading||reviewBusy||!monitorActive(m))return;
+ l.size=validBatchSize(size);
+ m.revision++;
+ m.notice=l.group.name+' 后续每批 '+l.size+' 份，其他组保持原设置。';
+ paintMonitor(m);
+ return savePanel(m);
 }

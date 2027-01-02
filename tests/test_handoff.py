@@ -90,7 +90,7 @@ def check_handoff(browser, retry):
     for i,indices in enumerate([[1,3,4,5],[1,3,4,5],[4,5]]):
         text=preview(p,i)
         assert re.findall(r'part_\d+\.txt',text)==[groups[i][j] for j in indices]
-        assert '月影森林' in text and '尚未写完' not in text and '覆盖' in text
+        assert ('月影森林' in text)==(i==2) and '尚未写完' not in text and '覆盖' in text
         assert ['今夜的星星','那颗流星','明天再一起去吧'][i] in text
     assert before==snapshot(p),'Preview must be read-only'
     # A file arriving after preview is never copied, even before manual refresh.
@@ -129,14 +129,14 @@ def check_stale_and_prior(browser):
     amount=reveal(p,'#translationLanes .batchAmount','Send')
     text=preview(p,0)
     assert re.findall(r'part_\d+\.txt',text)==groups[0][3:]
-    assert all(t not in text for t in ('月影森林','月光森林','月影之森','example.com'))
+    assert '月光森林' in text and all(t not in text for t in ('月影森林','月影之森','example.com'))
     assert before==snapshot(p)
     amount.fill('1')
     card=p.locator('#translationLanes .taskLane').first
     card.locator('button.laneCopy').click()
     wait_until(p,'!writing && !!window.lastCopy')
     assert re.findall(r'part_\d+\.txt',p.evaluate('window.lastCopy'))==[groups[0][3]]
-    assert p.evaluate('monitorFor(activeTranslationRun()).size===1 && termConflicts.length===1')
+    assert p.evaluate('monitorFor(activeTranslationRun()).size===1 && !termConflicts.length')
     # Simulate an output created during a scan. Nothing stale reaches the clipboard.
     p.evaluate("""()=>{
        window.lastCopy=null;
@@ -148,7 +148,29 @@ def check_stale_and_prior(browser):
     assert p.evaluate('!window.lastCopy')
     assert not errors,errors
     p.close()
-    print('PASS late original, changing files, conflict and URL exclusion, directly typed batch amount')
+    print('PASS late original, changing files, private terms and URL exclusion, directly typed batch amount')
+
+
+def check_damaged_glossary(browser):
+    rows = [f'リナ、月の森で今夜はどんな星が見えるの？第{i:03}夜。' for i in range(1, 19)]
+    p, errors = start(browser, rows, 1)
+    groups = seed(p, False)
+    p.evaluate(r"""async()=>{
+      const run=activeTranslationRun(),out=await(await run.dir.getDirectoryHandle('任务01')).getDirectoryHandle('output');
+      await writeLocalFile(out,'glossary.tsv','原文\t译名\t备注\n月の森\t月光森林\t地名\n断线残缺');
+    }""")
+    before=snapshot(p)
+    reveal(p,'#translationLanes .batchAmount','Send')
+    card=p.locator('#translationLanes .taskLane').first
+    card.locator('.laneCopy').click()
+    wait_until(p,'!writing && !!window.lastCopy')
+    text=p.evaluate('window.lastCopy')
+    assert re.findall(r'part_\d+\.txt',text)==[groups[0][j] for j in [1,3,4,5]]
+    assert '不写入' in text and all(t not in text for t in ('月影森林','月光森林','断线残缺'))
+    assert snapshot(p)==before
+    assert not errors,errors
+    p.close()
+    print('PASS interrupted glossary, isolated fallback, no writes or sibling imports')
 
 
 def main():
@@ -159,6 +181,7 @@ def main():
         check_handoff(browser, False)
         check_handoff(browser, True)
         check_stale_and_prior(browser)
+        check_damaged_glossary(browser)
         browser.close()
 
 

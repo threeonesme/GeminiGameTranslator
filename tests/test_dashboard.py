@@ -89,20 +89,11 @@ def dashboard(browser):
     assert first_round(p) == groups
     before = outputs(p)
     run_action(p, '#readNow', 'Send')
-    assert p.evaluate('stage==="Check" && result.found.size===7 && glossaryTerms.length===4')
+    assert p.evaluate('stage==="Check" && result.found.size===7 && glossaryTerms.length===1')
     assert outputs(p) == before, 'reading must not update worker glossaries'
-    p.click('#checkLanes .roundPanel summary')
-    sync = p.locator('#checkLanes .roundSync')
-    expect(sync).to_be_visible()
-    expect(sync).to_be_disabled()
-    p.check('#checkLanes .roundStopped')
-    run_action(p, '#checkLanes .roundSync')
-    synced = outputs(p)
-    assert synced[0] == before[0] == original
-    for old, new in zip(before[1:], synced[1:]):
-        assert sorted(new['glossary.tsv'].splitlines()[1:]) == sorted(TERMS)
-        assert all(new[name] == text for name, text in old.items() if name.endswith('.txt'))
-    print('PASS serial continuation, independent first batches and opt-in glossary sync')
+    expect(p.locator('.roundSync,.roundStopped,.roundPanel')).to_have_count(0)
+    assert before[0] == original
+    print('PASS serial continuation, independent first batches, no live glossary imports')
 
     amount = reveal(p, '#translationLanes .batchAmount', 'Send')
     expect(amount).to_have_value('2')
@@ -111,7 +102,7 @@ def dashboard(browser):
     run_action(p, '#translationLanes .batchApply')
     check_batch(p, groups, 2, 1)
     # The next-files preview must not create another backup or edit a draft.
-    assert outputs(p) == synced
+    assert outputs(p) == before
     wait_until(p, "async ()=>(await library('get',linked.name))?.links?.[0]?.parallel?.batchSize===1")
     p.reload()
     open_project(p)
@@ -177,45 +168,48 @@ def multiple_rounds(browser):
     tick()
     assert p.evaluate('monitorFor(linked).completed.size===4&&!result')
     assert '份/分' in p.inner_text('#translationLanes .monitorMetrics')
-    expect(p.locator('#translationLanes .roundSync')).to_be_disabled()
+    expect(p.locator('#translationLanes .roundSync')).to_have_count(0)
     tick(310000)
-    assert '未更新' in p.locator(LANES).nth(2).inner_text()
+    stale = p.locator(LANES).nth(2)
+    assert '未更新' in stale.inner_text()
+    expect(stale.locator('.laneCopy')).to_contain_text('接续指令')
+    expect(stale).to_contain_text('确认本组停写')
+    # While a sibling is stalled or even inaccessible, an active worker can
+    # obtain a fresh assignment. An already-created file gets no second copy.
+    p.evaluate("""async()=>{
+      await produce(0,2,3);
+      const proto=FileSystemDirectoryHandle.prototype,original=proto.getDirectoryHandle;
+      window.restoreAccess=()=>{proto.getDirectoryHandle=original};
+      proto.getDirectoryHandle=function(name,...args){
+        if(name==='任务02'||name==='任务03')throw Error('unexpected sibling access');
+        return original.call(this,name,...args)
+      };
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.lastCopy=t}}});
+    }""")
+    p.click('#translationLanes .monitorRefresh')
+    wait_until(p, '!monitorFor(linked).busy')
+    assert p.evaluate('monitorFor(linked).completed.size===5 && monitorFor(linked).unavailable.size===2')
+    expect(stale).to_contain_text('读取失败')
+    p.locator(LANES).first.locator('.laneCopy').click()
+    wait_until(p, '!writing && !!window.lastCopy')
+    assert re.findall(r'part_\d+\.txt', p.evaluate('window.lastCopy')) == ['part_0004.txt', 'part_0005.txt']
+    p.evaluate('restoreAccess()')
     p.evaluate('()=>produce(2,0,2)')
     p.uncheck('#translationLanes .autoMonitor')
     tick()
-    assert p.evaluate('monitorFor(linked).completed.size===4')
+    assert p.evaluate('monitorFor(linked).completed.size===5')
     p.check('#translationLanes .autoMonitor')
     wait_until(p, '!monitorFor(linked).busy')
-    # Conflicts are deferred. The synchronization button can also be used
-    # mid-batch, and the next assignment is never gated on a decision.
-    p.click('#translationLanes .roundPanel summary')
-    p.check('#translationLanes .roundStopped')
-    run_action(p, '#translationLanes .roundSync')
-    assert p.evaluate('termConflicts.length===1&&!result')
-    expect(p.locator('#translationLanes .roundSync')).to_be_disabled()
-    expect(p.locator(LANES).first.locator('button')).to_be_enabled()
-    p.check('#translationLanes .roundStopped')
-    expect(p.locator('#translationLanes .roundSync')).to_be_enabled()
-    p.uncheck('#translationLanes .roundStopped')
-    p.click('#translationLanes .checkTerms')
-    expect(p.locator('#termTab')).to_have_value('conflicts')
-    p.locator('#termRows button').first.click()
-    wait_until(p,'!termConflicts.length')
-    p.check('#translationLanes .roundStopped')
-    run_action(p, '#translationLanes .roundSync')
-    assert p.evaluate('linked.panel.synced.every(n=>n===2)')
-    p.evaluate("async()=>{for(let i=0;i<3;i++)await produce(i,2,4)}")
+    assert p.evaluate('monitorFor(linked).completed.size===7&&!result&&!termConflicts.length&&!monitorFor(linked).unavailable.size')
+    expect(p.locator(LANES).first.locator('.laneCopy')).to_be_enabled()
+    p.evaluate("async()=>{await produce(0,3,4);for(let i=1;i<3;i++)await produce(i,2,4)}")
     tick()
-    p.check('#translationLanes .roundStopped')
-    run_action(p, '#translationLanes .roundSync')
-    assert p.evaluate('linked.panel.synced.every(n=>n===4)')
+    assert p.evaluate('monitorFor(linked).completed.size===12&&!termConflicts.length')
     p.evaluate("async()=>{for(let i=0;i<3;i++)await produce(i,4,5)}")
     tick()
-    p.check('#translationLanes .roundStopped')
-    run_action(p, '#translationLanes .roundSync')
-    assert p.evaluate('linked.panel.synced.every(n=>n===5)&&monitorFor(linked).finished')
+    assert p.evaluate('monitorFor(linked).completed.size===15&&!termConflicts.length')
     run_action(p, '#readNow','Send')
-    assert p.evaluate('result.ok&&result.found.size===15&&glossaryTerms.length===1')
+    assert p.evaluate('result.ok&&result.found.size===15&&termConflicts.some(t=>t.source==="ミナ")')
     assert not errors,errors
     p.close()
     print('PASS three rounds, conflicts, metrics, stalled tasks, pause/resume and final short batch')

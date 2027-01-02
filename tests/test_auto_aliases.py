@@ -67,13 +67,6 @@ def parallel_aliases(browser):
     # An orphan, a generic title, a disputed full name and the two identical
     # source/target pairs referring to different people must all stay local.
     assert accepted(page) == sorted(base), accepted(page)
-    public = page.evaluate("""async()=>{
-      const m={run:linked,info:linked.parallel};
-      const copy=await prepareRelayTerms(m,()=>true);
-      await verifyRelayTerms(m,copy,()=>true);
-      return copy.text;
-    }""")
-    assert sorted(public.splitlines()[1:]) == sorted(base)
     manager = reveal(page, '#aliasManager', 'Check', 'termsPanel')
     if not manager.evaluate('e=>e.open'):
         page.click('#aliasManager > summary')
@@ -99,17 +92,6 @@ def parallel_aliases(browser):
     assert not set(matches).intersection({'先生', 'リナ', 'ユイ'})
     assert download(page) == translations
     assert original_files(page) == before
-
-    # Explicitly synchronize one stopped lane. Keep its own undecided rows
-    # local and do not propagate another lane's uncertain titles or names.
-    broadcast = page.evaluate("""async()=>{
-      const run=linked,group=run.parallel.groups[0];
-      await syncLaneTerms(run,group.name);
-      const child=await run.dir.getDirectoryHandle(group.name);
-      const output=await child.getDirectoryHandle('output');
-      return (await (await output.getFileHandle('glossary.tsv')).getFile()).text();
-    }""")
-    assert sorted(broadcast.splitlines()[1:]) == sorted(expected + [groups[0][-1]])
 
     # Honor a removal recorded before alias keys distinguished the owner.
     assert page.evaluate(r"""async ([full,alias])=>{
@@ -156,6 +138,31 @@ def volume_aliases(browser):
       const plan=await makeReviewPlan('full',agreedTerms());
       return JSON.parse(plan.parts[0].data).terms.some(t=>t.source==='ミオ' && t.target==='小澪');
     }""")
+    # An alias with no evidence in this volume can use the short masked
+    # sample saved in volume 1. Applying and undoing must affect the book
+    # glossary only. A reload must not revive an older volume's nickname.
+    select(page, 6, keys[-2:])
+    reply = page.evaluate("""async()=>{
+      const files=await termAuditFiles(await makeTermAudit());
+      const {rows,auditId,part,checked}=JSON.parse(files[0].data);
+      const row=rows.find(r=>r.source==='ミオ');
+      if(!row.example?.startsWith('第 1 卷 '))throw Error('missing volume 1 evidence');
+      return {auditId,part,checked,changes:[{id:row.id,action:'use',target:'澪',note:'别名 · 星野ミオ',reason:'统一称呼'}]};
+    }""")
+    page.click('#stepAudit')
+    page.set_input_files('#auditFiles', source('terms_0001.json', reply))
+    expect(page.locator('#auditApply')).to_be_enabled()
+    run_action(page, '#auditApply', 'Audit')
+    new_alias = MIO.replace('小澪', '澪')
+    assert accepted(page) == sorted([new_alias, FULL])
+    run_action(page, '#auditUndo', 'Audit')
+    assert accepted(page) == sorted([MIO, FULL])
+    run_action(page, '#auditApply', 'Audit')
+    page.reload()
+    page.click('#volumeResume')
+    ready(page, 6)
+    select(page, 1, keys[:2])
+    assert accepted(page) == sorted([new_alias, FULL])
     assert export_book(page) == book
     assert not errors, errors
     page.close()

@@ -7,11 +7,11 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PAGE = ROOT / "Gemini_游戏翻译工作台.html"
 ENGINE = ("zipjob", "txsplit", "txfilter", "decide", "roles", "txkv", "comic", "xunity", "renpy", "renpyjob", "credits", "protection", "glossary", "reviewmatch", "reviewstats", "reviewcore", "volsplit", "worker")
-UI = ("txaudit", "projects", "progress", "parallel", "workspace", "resume", "terms", "termsync", "bilingual", "creditui", "flow", "monitor", "relaypacket", "relayterms", "relay", "relayui", "handoff", "handoffui", "parallelui", "volumes", "coverage", "aliasui", "txui")
+UI = ("txaudit", "projects", "progress", "parallel", "workspace", "resume", "terms", "termsync", "bilingual", "creditui", "flow", "monitor", "relaypacket", "relayterms", "relay", "relayui", "handoff", "handoffui", "parallelui", "volumes", "coverage", "aliasui", "termaudit", "auditui", "txui")
 
 def render():
     shell = (SRC / "txshell.html").read_text(encoding="utf-8")
-    for marker, filename in (("@@REVIEW@@", "reviews.html"), ("@@REVIEW_CSS@@", "reviews.css"), ("@@FLOW_CSS@@", "flow.css")):
+    for marker, filename in (("@@AUDIT@@", "termaudit.html"), ("@@AUDIT_CSS@@", "termaudit.css"), ("@@REVIEW@@", "reviews.html"), ("@@REVIEW_CSS@@", "reviews.css"), ("@@FLOW_CSS@@", "flow.css")):
         shell = shell.replace(marker, (SRC / filename).read_text(encoding="utf-8"))
     prompt = (SRC / "prompt.txt").read_text(encoding="utf-8-sig").strip()
     def bundle(modules):
